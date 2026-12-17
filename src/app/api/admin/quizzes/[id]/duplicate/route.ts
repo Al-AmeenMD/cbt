@@ -43,6 +43,7 @@ export async function POST(_request: Request, context: RouteContext) {
       duration_minutes: sourceQuiz.duration_minutes,
       status: "closed",
       show_results: sourceQuiz.show_results,
+      access_password: sourceQuiz.access_password || "",
     })
     .select("*")
     .single();
@@ -51,6 +52,21 @@ export async function POST(_request: Request, context: RouteContext) {
     return NextResponse.json(
       { error: insertQuizErr?.message ?? "Failed to duplicate test." },
       { status: 500 }
+    );
+  }
+
+  // Copy assigned students
+  const { data: sourceStudents } = await supabase
+    .from("quiz_students")
+    .select("student_id")
+    .eq("quiz_id", id);
+
+  if (sourceStudents && sourceStudents.length > 0) {
+    await supabase.from("quiz_students").insert(
+      sourceStudents.map((s) => ({
+        quiz_id: newQuiz.id,
+        student_id: s.student_id,
+      }))
     );
   }
 

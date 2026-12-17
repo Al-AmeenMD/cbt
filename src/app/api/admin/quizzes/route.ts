@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
-import { slugify } from "@/lib/shuffle";
+import { parseStudentIdList, slugify } from "@/lib/shuffle";
 
 export async function GET() {
   const unauth = await requireAdmin();
@@ -17,10 +17,12 @@ export async function GET() {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  const [{ data: questions }, { data: attempts }] = await Promise.all([
-    supabase.from("questions").select("quiz_id"),
-    supabase.from("attempts").select("quiz_id, status"),
-  ]);
+  const [{ data: questions }, { data: attempts }, { data: assignments }] =
+    await Promise.all([
+      supabase.from("questions").select("quiz_id"),
+      supabase.from("attempts").select("quiz_id, status"),
+      supabase.from("quiz_students").select("quiz_id"),
+    ]);
 
   const questionCounts = new Map<string, number>();
   for (const q of questions ?? []) {
@@ -37,10 +39,16 @@ export async function GET() {
     }
   }
 
+  const assignedCounts = new Map<string, number>();
+  for (const s of assignments ?? []) {
+    assignedCounts.set(s.quiz_id, (assignedCounts.get(s.quiz_id) ?? 0) + 1);
+  }
+
   const summaries = (quizzes ?? []).map((quiz) => ({
     ...quiz,
     question_count: questionCounts.get(quiz.id) ?? 0,
     submission_count: submissionCounts.get(quiz.id) ?? 0,
+    assigned_student_count: assignedCounts.get(quiz.id) ?? 0,
   }));
 
   return NextResponse.json({ quizzes: summaries });
@@ -59,6 +67,11 @@ export async function POST(request: Request) {
     typeof body?.slug === "string" && body.slug.trim()
       ? slugify(body.slug)
       : slugify(title);
+  const accessPassword =
+    typeof body?.access_password === "string"
+      ? body.access_password.trim()
+      : "";
+  const assignedStudentIds = parseStudentIdList(body?.assigned_student_ids);
   const showResults = Boolean(body?.show_results);
   const status = body?.status === "open" ? "open" : "closed";
 
@@ -68,6 +81,12 @@ export async function POST(request: Request) {
   if (!rawSlug) {
     return NextResponse.json(
       { error: "A valid URL slug is required." },
+      { status: 400 }
+    );
+  }
+  if (!accessPassword) {
+    return NextResponse.json(
+      { error: "A test password is required." },
       { status: 400 }
     );
   }
@@ -88,6 +107,7 @@ export async function POST(request: Request) {
       duration_minutes: durationMinutes,
       status,
       show_results: showResults,
+      access_password: accessPassword,
     })
     .select("*")
     .single();
@@ -104,5 +124,17 @@ export async function POST(request: Request) {
     );
   }
 
-  return NextResponse.json({ quiz: data }, { status: 201 });
+  if (assignedStudentIds.length > 0) {
+    await supabase.from("quiz_students").insert(
+      assignedStudentIds.map((student_id) => ({
+        quiz_id: data.id,
+        student_id,
+      }))
+    );
+  }
+
+  return NextResponse.json(
+    { quiz: data, assignedStudentIds },
+    { status: 201 }
+  );
 }

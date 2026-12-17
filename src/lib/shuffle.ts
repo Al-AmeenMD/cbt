@@ -24,3 +24,18 @@ export function slugify(input: string): string {
 export function normalizeStudentId(raw: string): string {
   return raw.trim().toUpperCase();
 }
+
+export function parseStudentIdList(raw: unknown): string[] {
+  const parts: string[] = Array.isArray(raw)
+    ? raw.map((item) => String(item ?? ""))
+    : typeof raw === "string"
+      ? raw.split(/[\n,;]+/)
+      : [];
+
+  const unique = new Set<string>();
+  for (const part of parts) {
+    const normalized = normalizeStudentId(part);
+    if (normalized) unique.add(normalized);
+  }
+  return [...unique];
+}

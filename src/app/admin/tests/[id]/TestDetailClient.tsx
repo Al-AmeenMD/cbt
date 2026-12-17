@@ -76,6 +76,8 @@ export default function TestDetailClient({
   const [sTitle, setSTitle] = useState("");
   const [sSlug, setSSlug] = useState("");
   const [sDuration, setSDuration] = useState(30);
+  const [sPassword, setSPassword] = useState("");
+  const [sAssignedStudents, setSAssignedStudents] = useState("");
   const [sInstructions, setSInstructions] = useState("");
   const [sStatus, setSStatus] = useState<"open" | "closed">("closed");
   const [sShowResults, setSShowResults] = useState(false);
@@ -124,6 +126,12 @@ export default function TestDetailClient({
       setSTitle(data.quiz.title);
       setSSlug(data.quiz.slug);
       setSDuration(data.quiz.duration_minutes);
+      setSPassword(data.quiz.access_password ?? "");
+      setSAssignedStudents(
+        Array.isArray(data.assignedStudentIds)
+          ? data.assignedStudentIds.join("\n")
+          : ""
+      );
       setSInstructions(data.quiz.instructions);
       setSStatus(data.quiz.status);
       setSShowResults(data.quiz.show_results);
@@ -207,6 +215,8 @@ export default function TestDetailClient({
         title: sTitle,
         slug: sSlug,
         duration_minutes: Number(sDuration),
+        access_password: sPassword,
+        assigned_student_ids: sAssignedStudents,
         instructions: sInstructions,
         status: sStatus,
         show_results: sShowResults,
@@ -219,6 +229,9 @@ export default function TestDetailClient({
       return;
     }
     setQuiz(data.quiz);
+    if (Array.isArray(data.assignedStudentIds)) {
+      setSAssignedStudents(data.assignedStudentIds.join("\n"));
+    }
     setSettingsMsg("Settings saved.");
     setTimeout(() => setSettingsMsg(""), 3000);
   }
@@ -981,6 +994,39 @@ export default function TestDetailClient({
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                Test Password
+              </label>
+              <input
+                type="text"
+                required
+                value={sPassword}
+                onChange={(e) => setSPassword(e.target.value)}
+                placeholder="e.g. PY2026"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+              />
+              <p className="mt-1 text-xs text-slate-500">
+                Students must enter this password along with their Student ID.
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                Assigned Student IDs
+              </label>
+              <textarea
+                rows={4}
+                value={sAssignedStudents}
+                onChange={(e) => setSAssignedStudents(e.target.value)}
+                placeholder={"PY001\nPY002\nPY003"}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono uppercase"
+              />
+              <p className="mt-1 text-xs text-slate-500">
+                One Student ID per line or comma-separated. Only assigned students can see and start this test.
+              </p>
             </div>
 
             <div>

@@ -10,6 +10,7 @@ export interface Quiz {
   duration_minutes: number;
   status: QuizStatus;
   show_results: boolean;
+  access_password: string;
   created_at: string;
   updated_at: string;
 }
@@ -17,6 +18,7 @@ export interface Quiz {
 export interface QuizSummary extends Quiz {
   question_count: number;
   submission_count: number;
+  assigned_student_count: number;
 }
 
 export interface Option {

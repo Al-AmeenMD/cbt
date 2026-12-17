@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
-import { slugify } from "@/lib/shuffle";
+import { parseStudentIdList, slugify } from "@/lib/shuffle";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -22,12 +22,20 @@ export async function GET(_request: Request, context: RouteContext) {
     return NextResponse.json({ error: "Test not found." }, { status: 404 });
   }
 
-  const { data: questions, error: qError } = await supabase
-    .from("questions")
-    .select("*, options(*)")
-    .eq("quiz_id", id)
-    .order("sort_order", { ascending: true })
-    .order("created_at", { ascending: true });
+  const [{ data: questions, error: qError }, { data: assignments }] =
+    await Promise.all([
+      supabase
+        .from("questions")
+        .select("*, options(*)")
+        .eq("quiz_id", id)
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: true }),
+      supabase
+        .from("quiz_students")
+        .select("student_id")
+        .eq("quiz_id", id)
+        .order("student_id", { ascending: true }),
+    ]);
 
   if (qError) {
     return NextResponse.json({ error: qError.message }, { status: 500 });
@@ -41,7 +49,13 @@ export async function GET(_request: Request, context: RouteContext) {
     ),
   }));
 
-  return NextResponse.json({ quiz, questions: normalizedQuestions });
+  const assignedStudentIds = (assignments ?? []).map((a) => a.student_id);
+
+  return NextResponse.json({
+    quiz,
+    questions: normalizedQuestions,
+    assignedStudentIds,
+  });
 }
 
 export async function PATCH(request: Request, context: RouteContext) {
@@ -74,6 +88,17 @@ export async function PATCH(request: Request, context: RouteContext) {
     updates.slug = cleanSlug;
   }
 
+  if (typeof body.access_password === "string") {
+    const cleanPass = body.access_password.trim();
+    if (!cleanPass) {
+      return NextResponse.json(
+        { error: "Test password cannot be empty." },
+        { status: 400 }
+      );
+    }
+    updates.access_password = cleanPass;
+  }
+
   if (typeof body.instructions === "string") {
     updates.instructions = body.instructions;
   }
@@ -97,7 +122,9 @@ export async function PATCH(request: Request, context: RouteContext) {
     updates.show_results = body.show_results;
   }
 
-  if (Object.keys(updates).length === 0) {
+  const hasStudentUpdate = body.assigned_student_ids !== undefined;
+
+  if (Object.keys(updates).length === 0 && !hasStudentUpdate) {
     return NextResponse.json(
       { error: "No valid fields to update." },
       { status: 400 }
@@ -105,26 +132,58 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 
   const supabase = getSupabaseAdmin();
-  const { data, error } = await supabase
-    .from("quizzes")
-    .update(updates)
-    .eq("id", id)
-    .select("*")
-    .single();
+  let updatedQuiz = null;
 
-  if (error) {
-    const isDuplicate = error.code === "23505";
-    return NextResponse.json(
-      {
-        error: isDuplicate
-          ? "Another test already uses that slug."
-          : error.message,
-      },
-      { status: isDuplicate ? 409 : 500 }
-    );
+  if (Object.keys(updates).length > 0) {
+    const { data, error } = await supabase
+      .from("quizzes")
+      .update(updates)
+      .eq("id", id)
+      .select("*")
+      .single();
+
+    if (error) {
+      const isDuplicate = error.code === "23505";
+      return NextResponse.json(
+        {
+          error: isDuplicate
+            ? "Another test already uses that slug."
+            : error.message,
+        },
+        { status: isDuplicate ? 409 : 500 }
+      );
+    }
+    updatedQuiz = data;
+  } else {
+    const { data } = await supabase
+      .from("quizzes")
+      .select("*")
+      .eq("id", id)
+      .single();
+    updatedQuiz = data;
   }
 
-  return NextResponse.json({ quiz: data });
+  let assignedStudentIds: string[] | undefined;
+  if (hasStudentUpdate) {
+    assignedStudentIds = parseStudentIdList(body.assigned_student_ids);
+    await supabase.from("quiz_students").delete().eq("quiz_id", id);
+    if (assignedStudentIds.length > 0) {
+      const { error: assignErr } = await supabase.from("quiz_students").insert(
+        assignedStudentIds.map((student_id) => ({
+          quiz_id: id,
+          student_id,
+        }))
+      );
+      if (assignErr) {
+        return NextResponse.json({ error: assignErr.message }, { status: 500 });
+      }
+    }
+  }
+
+  return NextResponse.json({
+    quiz: updatedQuiz,
+    ...(assignedStudentIds !== undefined ? { assignedStudentIds } : {}),
+  });
 }
 
 export async function DELETE(_request: Request, context: RouteContext) {

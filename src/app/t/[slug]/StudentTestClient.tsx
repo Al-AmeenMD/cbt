@@ -59,6 +59,7 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
   // Entry form
   const [studentName, setStudentName] = useState("");
   const [studentId, setStudentId] = useState("");
+  const [testPassword, setTestPassword] = useState("");
   const [starting, setStarting] = useState(false);
   const [entryError, setEntryError] = useState("");
 
@@ -87,7 +88,7 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
   const codeDebounceRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
   const startOrResume = useCallback(
-    async (name: string, id: string, isAutoResume = false) => {
+    async (name: string, id: string, password: string, isAutoResume = false) => {
       if (!isAutoResume) {
         setStarting(true);
         setEntryError("");
@@ -96,7 +97,11 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
         const res = await fetch(`/api/student/quizzes/${quiz.slug}/start`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ studentName: name, studentId: id }),
+          body: JSON.stringify({
+            studentName: name,
+            studentId: id,
+            testPassword: password,
+          }),
         });
         const data = await res.json();
         if (!res.ok) {
@@ -113,6 +118,7 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
             JSON.stringify({
               studentName: data.studentName || name,
               studentId: data.studentId || id,
+              testPassword: password.trim(),
             })
           );
         } catch {
@@ -121,6 +127,7 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
 
         setStudentName(data.studentName || name);
         setStudentId(data.studentId || id);
+        setTestPassword(password.trim());
         setAttemptId(data.attemptId);
         setActiveStudentName(data.studentName || name);
         setActiveStudentId(data.studentId || id);
@@ -159,16 +166,29 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
     [quiz.slug, storageKey]
   );
 
-  // Auto-resume on refresh if student already started in this browser session
+  // Auto-resume on refresh if student already started in this browser session,
+  // or pre-fill Student ID & Test Password if coming from the portal login
   useEffect(() => {
     const id = setTimeout(() => {
       try {
         const raw = sessionStorage.getItem(storageKey);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (parsed?.studentName && parsed?.studentId) {
-            void startOrResume(parsed.studentName, parsed.studentId, true);
+          if (parsed?.studentName && parsed?.studentId && parsed?.testPassword) {
+            void startOrResume(
+              parsed.studentName,
+              parsed.studentId,
+              parsed.testPassword,
+              true
+            );
+            return;
           }
+        }
+        const portalRaw = sessionStorage.getItem("cbt_portal_auth");
+        if (portalRaw) {
+          const portal = JSON.parse(portalRaw);
+          if (portal?.studentId) setStudentId(portal.studentId);
+          if (portal?.testPassword) setTestPassword(portal.testPassword);
         }
       } catch {
         // ignore
@@ -361,7 +381,7 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                startOrResume(studentName, studentId, false);
+                startOrResume(studentName, studentId, testPassword, false);
               }}
               className="mt-6 space-y-4"
             >
@@ -403,6 +423,24 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
                   One attempt per Student ID. If you refresh or disconnect,
                   enter the same ID to resume where you left off.
                 </p>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="test-password"
+                  className="block text-sm font-medium text-slate-700 mb-1"
+                >
+                  Test Password
+                </label>
+                <input
+                  id="test-password"
+                  type="password"
+                  required
+                  value={testPassword}
+                  onChange={(e) => setTestPassword(e.target.value)}
+                  placeholder="Enter test password"
+                  className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                />
               </div>
 
               {entryError && (

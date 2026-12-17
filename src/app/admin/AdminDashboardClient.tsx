@@ -16,6 +16,8 @@ import {
   HelpCircle,
   Users,
   ExternalLink,
+  KeyRound,
+  UserCheck,
 } from "lucide-react";
 import type { QuizSummary } from "@/lib/types";
 
@@ -41,6 +43,8 @@ export default function AdminDashboardClient() {
   const [slug, setSlug] = useState("");
   const [slugTouched, setSlugTouched] = useState(false);
   const [durationMinutes, setDurationMinutes] = useState(30);
+  const [accessPassword, setAccessPassword] = useState("");
+  const [assignedStudentIds, setAssignedStudentIds] = useState("");
   const [instructions, setInstructions] = useState(
     "Read each question carefully. Your answers are saved automatically. Do not close the browser until you submit."
   );
@@ -94,6 +98,8 @@ export default function AdminDashboardClient() {
           title,
           slug: slug || toSlug(title),
           duration_minutes: Number(durationMinutes),
+          access_password: accessPassword,
+          assigned_student_ids: assignedStudentIds,
           instructions,
           show_results: showResults,
           status: "closed",
@@ -110,6 +116,8 @@ export default function AdminDashboardClient() {
       setSlug("");
       setSlugTouched(false);
       setDurationMinutes(30);
+      setAccessPassword("");
+      setAssignedStudentIds("");
       setShowResults(false);
       setCreating(false);
       router.push(`/admin/tests/${data.quiz.id}`);
@@ -280,6 +288,16 @@ export default function AdminDashboardClient() {
                       <Users className="h-3.5 w-3.5" />
                       {quiz.submission_count} submissions
                     </span>
+                    <span className="inline-flex items-center gap-1">
+                      <UserCheck className="h-3.5 w-3.5" />
+                      {quiz.assigned_student_count} assigned
+                    </span>
+                    {quiz.access_password && (
+                      <span className="inline-flex items-center gap-1 font-mono bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded">
+                        <KeyRound className="h-3 w-3 text-slate-500" />
+                        {quiz.access_password}
+                      </span>
+                    )}
                     <button
                       onClick={() => handleCopyLink(quiz)}
                       className="inline-flex items-center gap-1 font-mono text-indigo-600 hover:text-indigo-800 cursor-pointer"
@@ -408,6 +426,39 @@ export default function AdminDashboardClient() {
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  Test Password
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={accessPassword}
+                  onChange={(e) => setAccessPassword(e.target.value)}
+                  placeholder="e.g. PY2026"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                />
+                <p className="mt-1 text-xs text-slate-500">
+                  Students must enter this password along with their Student ID to access the test.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  Assigned Student IDs
+                </label>
+                <textarea
+                  rows={3}
+                  value={assignedStudentIds}
+                  onChange={(e) => setAssignedStudentIds(e.target.value)}
+                  placeholder={"PY001\nPY002\nPY003"}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono uppercase focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                />
+                <p className="mt-1 text-xs text-slate-500">
+                  Enter one Student ID per line (or comma-separated). Only these students will see and take this test.
+                </p>
               </div>
 
               <div>

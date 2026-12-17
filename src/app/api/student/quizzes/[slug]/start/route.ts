@@ -14,6 +14,8 @@ export async function POST(request: Request, context: RouteContext) {
   const rawStudentId =
     typeof body?.studentId === "string" ? body.studentId : "";
   const studentId = normalizeStudentId(rawStudentId);
+  const testPassword =
+    typeof body?.testPassword === "string" ? body.testPassword.trim() : "";
 
   if (!studentName) {
     return NextResponse.json(
@@ -27,19 +29,33 @@ export async function POST(request: Request, context: RouteContext) {
       { status: 400 }
     );
   }
+  if (!testPassword) {
+    return NextResponse.json(
+      { error: "Please enter the test password." },
+      { status: 400 }
+    );
+  }
 
   const supabase = getSupabaseAdmin();
 
   const { data: quiz, error: quizErr } = await supabase
     .from("quizzes")
     .select(
-      "id, title, slug, instructions, duration_minutes, status, show_results"
+      "id, title, slug, instructions, duration_minutes, status, show_results, access_password"
     )
     .eq("slug", slug)
     .single();
 
   if (quizErr || !quiz) {
     return NextResponse.json({ error: "Test not found." }, { status: 404 });
+  }
+
+  // Verify test password on the server (never leaked to client)
+  if ((quiz.access_password ?? "").trim() !== testPassword) {
+    return NextResponse.json(
+      { error: "Incorrect test password." },
+      { status: 401 }
+    );
   }
 
   // Fetch questions and options WITHOUT is_correct — never send correct answers to browser
@@ -64,6 +80,21 @@ export async function POST(request: Request, context: RouteContext) {
     .maybeSingle();
 
   if (!attempt) {
+    // Verify student ID is assigned to this test
+    const { data: assignment } = await supabase
+      .from("quiz_students")
+      .select("id")
+      .eq("quiz_id", quiz.id)
+      .eq("student_id", studentId)
+      .maybeSingle();
+
+    if (!assignment) {
+      return NextResponse.json(
+        { error: "Your Student ID is not assigned to this test." },
+        { status: 403 }
+      );
+    }
+
     if (quiz.status !== "open") {
       return NextResponse.json(
         { error: "This test is currently closed and cannot be started." },

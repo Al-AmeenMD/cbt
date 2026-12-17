@@ -17,6 +17,7 @@ export async function PATCH(request: Request, context: RouteContext) {
   const studentId = normalizeStudentId(
     typeof body?.student_id === "string" ? body.student_id : ""
   );
+  const cohort = typeof body?.cohort === "string" ? body.cohort.trim() : "";
 
   if (!fullName || !studentId) {
     return NextResponse.json(
@@ -39,7 +40,7 @@ export async function PATCH(request: Request, context: RouteContext) {
 
   const { data, error } = await supabase
     .from("students")
-    .update({ full_name: fullName, student_id: studentId })
+    .update({ full_name: fullName, student_id: studentId, cohort })
     .eq("id", id)
     .select("*")
     .single();

@@ -27,17 +27,26 @@ export async function POST(request: Request) {
   const body = await request.json();
   const supabase = getSupabaseAdmin();
 
-  // Bulk insert/upsert mode: { students: [{ student_id, full_name }] }
+  // Bulk insert/upsert mode: { students: [{ student_id, full_name, cohort? }] }
   if (Array.isArray(body?.students)) {
-    const deduped = new Map<string, { student_id: string; full_name: string }>();
+    const deduped = new Map<
+      string,
+      { student_id: string; full_name: string; cohort: string }
+    >();
     for (const item of body.students) {
       const studentId = normalizeStudentId(
         typeof item?.student_id === "string" ? item.student_id : ""
       );
       const fullName =
         typeof item?.full_name === "string" ? item.full_name.trim() : "";
+      const cohort =
+        typeof item?.cohort === "string" ? item.cohort.trim() : "";
       if (studentId && fullName) {
-        deduped.set(studentId, { student_id: studentId, full_name: fullName });
+        deduped.set(studentId, {
+          student_id: studentId,
+          full_name: fullName,
+          cohort,
+        });
       }
     }
 
@@ -70,6 +79,7 @@ export async function POST(request: Request) {
   const studentId = normalizeStudentId(
     typeof body?.student_id === "string" ? body.student_id : ""
   );
+  const cohort = typeof body?.cohort === "string" ? body.cohort.trim() : "";
 
   if (!fullName) {
     return NextResponse.json(
@@ -89,6 +99,7 @@ export async function POST(request: Request) {
     .insert({
       student_id: studentId,
       full_name: fullName,
+      cohort,
     })
     .select("*")
     .single();

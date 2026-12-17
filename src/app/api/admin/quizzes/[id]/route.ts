@@ -140,6 +140,25 @@ export async function PATCH(request: Request, context: RouteContext) {
         : null;
   }
 
+  if (body.question_limit !== undefined) {
+    if (body.question_limit === null || body.question_limit === "") {
+      updates.question_limit = null;
+    } else {
+      const ql = Number(body.question_limit);
+      if (!Number.isInteger(ql) || ql <= 0) {
+        return NextResponse.json(
+          { error: "Question limit must be a positive whole number or blank." },
+          { status: 400 }
+        );
+      }
+      updates.question_limit = ql;
+    }
+  }
+
+  if (typeof body.notice === "string") {
+    updates.notice = body.notice.trim();
+  }
+
   if (
     updates.opens_at &&
     updates.closes_at &&

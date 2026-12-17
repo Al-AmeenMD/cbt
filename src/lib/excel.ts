@@ -163,6 +163,7 @@ export function parseQuestionsExcel(arrayBuffer: ArrayBuffer): ExcelImportRow[] 
 export interface ParsedStudentImportRow {
   student_id: string;
   full_name: string;
+  cohort: string;
 }
 
 export function parseStudentsExcel(
@@ -198,9 +199,15 @@ export function parseStudentsExcel(
       normalized["student_name"] ||
       ""
     ).trim();
+    const cohort = (
+      normalized["cohort"] ||
+      normalized["class"] ||
+      normalized["group"] ||
+      ""
+    ).trim();
 
     if (studentId && fullName) {
-      rows.push({ student_id: studentId, full_name: fullName });
+      rows.push({ student_id: studentId, full_name: fullName, cohort });
     }
   }
   return rows;
@@ -212,13 +219,14 @@ export function parseStudentsText(rawText: string): ParsedStudentImportRow[] {
   for (const line of lines) {
     const trimmed = line.trim();
     if (!trimmed) continue;
-    // Support comma, tab, or semicolon separator: "PY001, Amina Bello"
-    const sepMatch = trimmed.match(/^([^,\t;]+)[,\t;]+(.+)$/);
-    if (!sepMatch) continue;
-    const studentId = sepMatch[1].trim().toUpperCase();
-    const fullName = sepMatch[2].trim();
+    // Support "ID, Full Name" or "ID, Full Name, Cohort" (comma, tab, or semicolon)
+    const parts = trimmed.split(/[,\t;]+/).map((p) => p.trim());
+    if (parts.length < 2) continue;
+    const studentId = parts[0].toUpperCase();
+    const fullName = parts[1];
+    const cohort = parts[2] ?? "";
     if (studentId && fullName) {
-      rows.push({ student_id: studentId, full_name: fullName });
+      rows.push({ student_id: studentId, full_name: fullName, cohort });
     }
   }
   return rows;

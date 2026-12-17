@@ -52,6 +52,8 @@ export default function AdminDashboardClient() {
   const [showReview, setShowReview] = useState(false);
   const [opensAt, setOpensAt] = useState("");
   const [closesAt, setClosesAt] = useState("");
+  const [questionLimit, setQuestionLimit] = useState("");
+  const [notice, setNotice] = useState("");
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState("");
 
@@ -115,6 +117,8 @@ export default function AdminDashboardClient() {
           show_review: showReview,
           opens_at: opensAt ? new Date(opensAt).toISOString() : null,
           closes_at: closesAt ? new Date(closesAt).toISOString() : null,
+          question_limit: questionLimit ? Number(questionLimit) : null,
+          notice,
           status: "closed",
         }),
       });
@@ -135,6 +139,8 @@ export default function AdminDashboardClient() {
       setShowReview(false);
       setOpensAt("");
       setClosesAt("");
+      setQuestionLimit("");
+      setNotice("");
       setCreating(false);
       router.push(`/admin/tests/${data.quiz.id}`);
     } catch {
@@ -191,6 +197,18 @@ export default function AdminDashboardClient() {
     (sum, q) => sum + (q.submission_count || 0),
     0
   );
+  const directoryCohorts = Array.from(
+    new Set(
+      directoryStudents.map((s) => (s.cohort ?? "").trim()).filter(Boolean)
+    )
+  ).sort();
+
+  function selectCohortInModal(cohortName: string) {
+    const ids = directoryStudents
+      .filter((s) => (s.cohort ?? "").trim() === cohortName)
+      .map((s) => s.student_id);
+    setSelectedStudentIds((prev) => Array.from(new Set([...prev, ...ids])));
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F4EF]">
@@ -543,7 +561,25 @@ export default function AdminDashboardClient() {
                   )}
                 </div>
 
-                {directoryStudents.length === 0 ? (
+                  {directoryCohorts.length > 0 && (
+                    <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] text-[#5E5B55]">
+                        Add cohort:
+                      </span>
+                      {directoryCohorts.map((c) => (
+                        <button
+                          key={c}
+                          type="button"
+                          onClick={() => selectCohortInModal(c)}
+                          className="border border-[#C6E4D2] bg-[#EBF5EF] px-2 py-0.5 text-[11px] font-semibold text-[#143D30] hover:bg-[#D9EFE2] cursor-pointer"
+                        >
+                          + {c}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {directoryStudents.length === 0 ? (
                   <div className="border border-dashed border-[#D8D2C7] bg-[#FAF9F6] p-3 text-xs text-[#5E5B55]">
                     No students in your directory yet.{" "}
                     <Link
@@ -595,6 +631,34 @@ export default function AdminDashboardClient() {
                     })}
                   </div>
                 )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55] mb-1">
+                    Random Question Subset (optional)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={questionLimit}
+                    onChange={(e) => setQuestionLimit(e.target.value)}
+                    placeholder="Blank = serve all"
+                    className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-3 py-2 text-sm font-mono focus:bg-white focus:border-[#143D30] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55] mb-1">
+                    Test-Day Notice (optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={notice}
+                    onChange={(e) => setNotice(e.target.value)}
+                    placeholder="e.g. Assume Python 3.12"
+                    className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-3 py-2 text-sm focus:bg-white focus:border-[#143D30] focus:outline-none"
+                  />
+                </div>
               </div>
 
               <div>

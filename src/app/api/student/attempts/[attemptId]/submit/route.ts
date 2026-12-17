@@ -148,16 +148,29 @@ export async function POST(request: Request, context: RouteContext) {
     );
   }
 
-  const gradeableQuestions = questions.map((q) => {
-    const opts = Array.isArray(q.options) ? q.options : [];
-    const correctOpt = opts.find((o: { is_correct: boolean }) => o.is_correct);
-    return {
-      id: q.id,
-      type: q.type as "mcq" | "code",
-      points: Number(q.points) || 1,
-      correctOptionId: correctOpt ? correctOpt.id : null,
-    };
-  });
+  const allGradeableById = new Map(
+    questions.map((q) => {
+      const opts = Array.isArray(q.options) ? q.options : [];
+      const correctOpt = opts.find((o: { is_correct: boolean }) => o.is_correct);
+      return [
+        q.id,
+        {
+          id: q.id,
+          type: q.type as "mcq" | "code",
+          points: Number(q.points) || 1,
+          correctOptionId: correctOpt ? correctOpt.id : null,
+        },
+      ];
+    })
+  );
+
+  // Grade strictly against the questions served to this student (supports random question subsets)
+  const gradeableQuestions =
+    storedOrder.length > 0
+      ? storedOrder
+          .map((e) => allGradeableById.get(e.questionId))
+          .filter((q): q is NonNullable<typeof q> => Boolean(q))
+      : [...allGradeableById.values()];
 
   const scores = computeAttemptScores(gradeableQuestions, answers ?? []);
 

@@ -72,6 +72,7 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
   const [activeStudentName, setActiveStudentName] = useState("");
   const [activeStudentId, setActiveStudentId] = useState("");
   const [questions, setQuestions] = useState<PublicQuestion[]>([]);
+  const [notice, setNotice] = useState("");
   const [answers, setAnswers] = useState<Record<string, SavedAnswerState>>({});
   const [flaggedIds, setFlaggedIds] = useState<string[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
@@ -157,6 +158,7 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
           startedAtMs + Number(data.durationMinutes) * 60_000;
 
         setQuestions(data.questions ?? []);
+        setNotice(typeof data.notice === "string" ? data.notice : "");
         setAnswers(data.answers ?? {});
         setCurrentIdx(0);
         autoSubmittedRef.current = false;
@@ -332,6 +334,9 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
       ) {
         deadlineMsRef.current =
           startedAtMsRef.current + data.durationMinutes * 60_000;
+      }
+      if (typeof data?.notice === "string") {
+        setNotice(data.notice);
       }
       setSaveState("saved");
     } catch {
@@ -774,6 +779,15 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
       </header>
 
       <main className="flex-1 max-w-3xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-7 space-y-5">
+        {notice && (
+          <div className="border-l-[3px] border-[#C67A08] bg-[#FEF6E6] border border-[#F0D59E] px-4 py-3 text-sm text-[#7A4404]">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.12em] block mb-0.5 text-[#A15C07]">
+              Instructor Notice
+            </span>
+            {notice}
+          </div>
+        )}
+
         {examError && (
           <div className="border-l-2 border-[#B42318] bg-[#FEF0EE] p-4 text-sm text-[#912018] flex items-start gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
-import { ArrowLeft, Trash2, Edit3, Check, X, Upload } from "lucide-react";
+import { ArrowLeft, Trash2, Edit3, Check, X, Upload, Search } from "lucide-react";
 import type { StudentRecord } from "@/lib/types";
 import {
   parseStudentsExcel,
@@ -15,9 +15,14 @@ export default function StudentsDirectoryClient() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  // Search & cohort filter
+  const [searchQuery, setSearchQuery] = useState("");
+  const [cohortFilter, setCohortFilter] = useState("ALL");
+
   // Add form
   const [fullName, setFullName] = useState("");
   const [studentId, setStudentId] = useState("");
+  const [cohort, setCohort] = useState("");
   const [adding, setAdding] = useState(false);
   const [formError, setFormError] = useState("");
 
@@ -32,6 +37,7 @@ export default function StudentsDirectoryClient() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editStudentId, setEditStudentId] = useState("");
+  const [editCohort, setEditCohort] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
 
   const loadStudents = useCallback(async () => {
@@ -63,7 +69,11 @@ export default function StudentsDirectoryClient() {
       const res = await fetch("/api/admin/students", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ full_name: fullName, student_id: studentId }),
+        body: JSON.stringify({
+          full_name: fullName,
+          student_id: studentId,
+          cohort,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -96,13 +106,19 @@ export default function StudentsDirectoryClient() {
       const rows = parseStudentsExcel(buf);
       if (rows.length === 0) {
         setBulkMsg(
-          "Error: No valid rows found. Use columns student_id and full_name."
+          "Error: No valid rows found. Use columns student_id, full_name (and optional cohort)."
         );
         setBulkPreview([]);
       } else {
         setBulkPreview(rows);
         setBulkText(
-          rows.map((r) => `${r.student_id}, ${r.full_name}`).join("\n")
+          rows
+            .map((r) =>
+              r.cohort
+                ? `${r.student_id}, ${r.full_name}, ${r.cohort}`
+                : `${r.student_id}, ${r.full_name}`
+            )
+            .join("\n")
         );
       }
     } catch {
@@ -141,6 +157,7 @@ export default function StudentsDirectoryClient() {
     setEditingId(s.id);
     setEditName(s.full_name);
     setEditStudentId(s.student_id);
+    setEditCohort(s.cohort ?? "");
   }
 
   async function handleSaveEdit(id: string) {
@@ -148,7 +165,11 @@ export default function StudentsDirectoryClient() {
     const res = await fetch(`/api/admin/students/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ full_name: editName, student_id: editStudentId }),
+      body: JSON.stringify({
+        full_name: editName,
+        student_id: editStudentId,
+        cohort: editCohort,
+      }),
     });
     const data = await res.json();
     setSavingEdit(false);
@@ -175,6 +196,23 @@ export default function StudentsDirectoryClient() {
       setStudents((prev) => prev.filter((item) => item.id !== s.id));
     }
   }
+
+  const cohorts = Array.from(
+    new Set(students.map((s) => (s.cohort ?? "").trim()).filter(Boolean))
+  ).sort();
+
+  const filteredStudents = students.filter((s) => {
+    if (cohortFilter !== "ALL" && (s.cohort ?? "").trim() !== cohortFilter) {
+      return false;
+    }
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      s.full_name.toLowerCase().includes(q) ||
+      s.student_id.toLowerCase().includes(q) ||
+      (s.cohort ?? "").toLowerCase().includes(q)
+    );
+  });
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F4EF]">
@@ -209,7 +247,7 @@ export default function StudentsDirectoryClient() {
             onSubmit={handleAdd}
             className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end"
           >
-            <div className="sm:col-span-5">
+            <div className="sm:col-span-4">
               <label className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[#5E5B55] mb-1">
                 Full Name
               </label>
@@ -222,7 +260,7 @@ export default function StudentsDirectoryClient() {
                 className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-3 py-2 text-sm focus:bg-white focus:border-[#143D30] focus:outline-none"
               />
             </div>
-            <div className="sm:col-span-4">
+            <div className="sm:col-span-3">
               <label className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[#5E5B55] mb-1">
                 Student ID
               </label>
@@ -236,12 +274,24 @@ export default function StudentsDirectoryClient() {
               />
             </div>
             <div className="sm:col-span-3">
+              <label className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[#5E5B55] mb-1">
+                Cohort / Class (optional)
+              </label>
+              <input
+                type="text"
+                value={cohort}
+                onChange={(e) => setCohort(e.target.value)}
+                placeholder="Python Batch 1"
+                className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-3 py-2 text-sm focus:bg-white focus:border-[#143D30] focus:outline-none"
+              />
+            </div>
+            <div className="sm:col-span-2">
               <button
                 type="submit"
                 disabled={adding}
                 className="w-full bg-[#143D30] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0D2B22] disabled:opacity-50 cursor-pointer"
               >
-                {adding ? "Adding..." : "Add Student"}
+                {adding ? "..." : "Add"}
               </button>
             </div>
           </form>
@@ -263,13 +313,13 @@ export default function StudentsDirectoryClient() {
               <p className="text-xs text-[#5E5B55] mt-1">
                 One student per line as{" "}
                 <code className="font-mono bg-[#F4F2EC] px-1">
-                  ID, Full Name
+                  ID, Full Name, Cohort
                 </code>{" "}
-                or upload an{" "}
+                (cohort optional) or upload{" "}
                 <code className="font-mono bg-[#F4F2EC] px-1">.xlsx</code> with{" "}
-                <code className="font-mono bg-[#F4F2EC] px-1">student_id</code>{" "}
-                &amp;{" "}
-                <code className="font-mono bg-[#F4F2EC] px-1">full_name</code>.
+                <code className="font-mono bg-[#F4F2EC] px-1">student_id</code>,{" "}
+                <code className="font-mono bg-[#F4F2EC] px-1">full_name</code>,{" "}
+                <code className="font-mono bg-[#F4F2EC] px-1">cohort</code>.
               </p>
             </div>
             <label className="inline-flex items-center gap-1.5 border border-[#D8D2C7] bg-[#FAF9F6] px-3 py-1.5 text-xs font-semibold text-[#161614] hover:border-[#161614] cursor-pointer">
@@ -290,7 +340,7 @@ export default function StudentsDirectoryClient() {
             value={bulkText}
             onChange={(e) => handleBulkTextChange(e.target.value)}
             placeholder={
-              "PY2026-01, Amina Bello\nPY2026-02, Chinedu Okafor\nPY2026-03, Zainab Musa"
+              "PY2026-01, Amina Bello, Python Batch 1\nPY2026-02, Chinedu Okafor, Python Batch 1\nDE2026-01, Zainab Musa, Data Eng"
             }
             className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-3 py-2 text-sm font-mono focus:bg-white focus:border-[#143D30] focus:outline-none"
           />
@@ -299,7 +349,7 @@ export default function StudentsDirectoryClient() {
             <span className="text-xs text-[#5E5B55]">
               {bulkPreview.length > 0
                 ? `${bulkPreview.length} valid ${bulkPreview.length === 1 ? "student" : "students"} ready`
-                : "Existing IDs will have their names updated automatically."}
+                : "Existing IDs will have their name & cohort updated automatically."}
             </span>
             <button
               type="button"
@@ -332,6 +382,52 @@ export default function StudentsDirectoryClient() {
           </div>
         )}
 
+        {/* Search & Cohort Filter Bar */}
+        {students.length > 0 && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="relative flex-1 max-w-sm">
+              <Search className="h-4 w-4 text-[#8C877E] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search by name, ID, or cohort..."
+                className="w-full border border-[#D8D2C7] bg-white pl-9 pr-3 py-2 text-sm focus:border-[#143D30] focus:outline-none"
+              />
+            </div>
+
+            {cohorts.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setCohortFilter("ALL")}
+                  className={`px-2.5 py-1 text-xs font-semibold border cursor-pointer ${
+                    cohortFilter === "ALL"
+                      ? "bg-[#143D30] text-white border-[#143D30]"
+                      : "bg-white text-[#5E5B55] border-[#D8D2C7] hover:border-[#161614]"
+                  }`}
+                >
+                  All ({students.length})
+                </button>
+                {cohorts.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setCohortFilter(c)}
+                    className={`px-2.5 py-1 text-xs font-semibold border cursor-pointer ${
+                      cohortFilter === c
+                        ? "bg-[#143D30] text-white border-[#143D30]"
+                        : "bg-white text-[#5E5B55] border-[#D8D2C7] hover:border-[#161614]"
+                    }`}
+                  >
+                    {c}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Directory Table */}
         {loading ? (
           <div className="bg-white border border-[#E4DFD6] p-10 text-center text-sm text-[#5E5B55]">
@@ -347,6 +443,10 @@ export default function StudentsDirectoryClient() {
               click.
             </p>
           </div>
+        ) : filteredStudents.length === 0 ? (
+          <div className="bg-white border border-[#E4DFD6] p-8 text-center text-sm text-[#5E5B55]">
+            No students match your search/filter.
+          </div>
         ) : (
           <div className="bg-white border border-[#E4DFD6] overflow-x-auto">
             <table className="w-full text-left text-sm">
@@ -354,11 +454,12 @@ export default function StudentsDirectoryClient() {
                 <tr>
                   <th className="px-4 py-3">Student ID</th>
                   <th className="px-4 py-3">Full Name</th>
+                  <th className="px-4 py-3">Cohort</th>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EFECE6]">
-                {students.map((s) => {
+                {filteredStudents.map((s) => {
                   const isEditing = editingId === s.id;
                   return (
                     <tr key={s.id} className="hover:bg-[#FAF9F6]/70">
@@ -368,7 +469,7 @@ export default function StudentsDirectoryClient() {
                             type="text"
                             value={editStudentId}
                             onChange={(e) => setEditStudentId(e.target.value)}
-                            className="w-36 border border-[#D8D2C7] px-2 py-1 text-xs font-mono uppercase"
+                            className="w-32 border border-[#D8D2C7] px-2 py-1 text-xs font-mono uppercase"
                           />
                         ) : (
                           s.student_id
@@ -384,6 +485,23 @@ export default function StudentsDirectoryClient() {
                           />
                         ) : (
                           s.full_name
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        {isEditing ? (
+                          <input
+                            type="text"
+                            value={editCohort}
+                            onChange={(e) => setEditCohort(e.target.value)}
+                            placeholder="Cohort"
+                            className="w-36 border border-[#D8D2C7] px-2 py-1 text-xs"
+                          />
+                        ) : s.cohort ? (
+                          <span className="text-xs font-medium bg-[#F4F2EC] border border-[#E4DFD6] px-2 py-0.5 text-[#5E5B55]">
+                            {s.cohort}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-[#A39E93]">—</span>
                         )}
                       </td>
                       <td className="px-4 py-3 text-right">

@@ -43,7 +43,7 @@ export async function POST(request: Request, context: RouteContext) {
 
   const { data: quiz } = await supabase
     .from("quizzes")
-    .select("duration_minutes")
+    .select("duration_minutes, notice")
     .eq("id", attempt.quiz_id)
     .single();
 
@@ -128,5 +128,6 @@ export async function POST(request: Request, context: RouteContext) {
     savedAt: new Date().toISOString(),
     durationMinutes: Number(quiz.duration_minutes) + extraMinutes,
     extraMinutes,
+    notice: quiz.notice ?? "",
   });
 }

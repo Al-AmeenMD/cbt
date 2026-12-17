@@ -82,6 +82,12 @@ export async function POST(request: Request) {
     typeof body?.closes_at === "string" && body.closes_at.trim()
       ? new Date(body.closes_at).toISOString()
       : null;
+  const rawLimit = body?.question_limit;
+  const questionLimit =
+    rawLimit === null || rawLimit === undefined || rawLimit === ""
+      ? null
+      : Number(rawLimit);
+  const notice = typeof body?.notice === "string" ? body.notice.trim() : "";
   const status = body?.status === "open" ? "open" : "closed";
 
   if (!title) {
@@ -113,6 +119,16 @@ export async function POST(request: Request) {
     );
   }
 
+  if (
+    questionLimit !== null &&
+    (!Number.isInteger(questionLimit) || questionLimit <= 0)
+  ) {
+    return NextResponse.json(
+      { error: "Question limit must be a positive whole number or left blank." },
+      { status: 400 }
+    );
+  }
+
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
     .from("quizzes")
@@ -126,6 +142,8 @@ export async function POST(request: Request) {
       show_review: showReview,
       opens_at: opensAt,
       closes_at: closesAt,
+      question_limit: questionLimit,
+      notice,
       access_password: accessPassword,
     })
     .select("*")

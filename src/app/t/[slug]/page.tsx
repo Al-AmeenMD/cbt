@@ -16,7 +16,7 @@ export default async function StudentTestPage({
   const { data: quiz } = await supabase
     .from("quizzes")
     .select(
-      "id, title, slug, instructions, duration_minutes, status, opens_at, closes_at"
+      "id, title, slug, instructions, duration_minutes, status, opens_at, closes_at, question_limit"
     )
     .eq("slug", slug)
     .maybeSingle();
@@ -55,6 +55,14 @@ export default async function StudentTestPage({
     closes_at: quiz.closes_at,
   });
 
+  const totalPool = count ?? 0;
+  const servedCount =
+    typeof quiz.question_limit === "number" &&
+    quiz.question_limit > 0 &&
+    quiz.question_limit < totalPool
+      ? quiz.question_limit
+      : totalPool;
+
   return (
     <StudentTestClient
       quiz={{
@@ -66,7 +74,7 @@ export default async function StudentTestPage({
         status: effectiveStatus,
         opens_at: quiz.opens_at ?? null,
         closes_at: quiz.closes_at ?? null,
-        question_count: count ?? 0,
+        question_count: servedCount,
       }}
     />
   );

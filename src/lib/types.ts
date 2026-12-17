@@ -6,6 +6,7 @@ export interface StudentRecord {
   id: string;
   student_id: string;
   full_name: string;
+  cohort: string;
   created_at: string;
 }
 
@@ -20,6 +21,8 @@ export interface Quiz {
   show_review: boolean;
   opens_at: string | null;
   closes_at: string | null;
+  question_limit: number | null;
+  notice: string;
   access_password: string;
   created_at: string;
   updated_at: string;

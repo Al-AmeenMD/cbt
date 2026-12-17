@@ -21,6 +21,9 @@ import {
   Clock,
   XCircle,
   RefreshCw,
+  Search,
+  Printer,
+  Calculator,
 } from "lucide-react";
 import type {
   Quiz,
@@ -130,6 +133,8 @@ export default function TestDetailClient({
   const [sShowReview, setSShowReview] = useState(false);
   const [sOpensAt, setSOpensAt] = useState("");
   const [sClosesAt, setSClosesAt] = useState("");
+  const [sQuestionLimit, setSQuestionLimit] = useState("");
+  const [sNotice, setSNotice] = useState("");
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsMsg, setSettingsMsg] = useState("");
 
@@ -166,6 +171,12 @@ export default function TestDetailClient({
   const [autoRefresh, setAutoRefresh] = useState(false);
   const [expandedAttemptIds, setExpandedAttemptIds] = useState<string[]>([]);
   const [showAccuracy, setShowAccuracy] = useState(false);
+  const [resultsSearch, setResultsSearch] = useState("");
+  const [resultsFilter, setResultsFilter] = useState<
+    "all" | "submitted" | "in_progress" | "ungraded_code"
+  >("all");
+  const [regrading, setRegrading] = useState(false);
+  const [regradeMsg, setRegradeMsg] = useState("");
   const [resetTarget, setResetTarget] = useState<ResultAttempt | null>(null);
   const [resetting, setResetting] = useState(false);
   const [grantingTimeId, setGrantingTimeId] = useState<string | null>(null);
@@ -198,6 +209,10 @@ export default function TestDetailClient({
       setSShowReview(Boolean(data.quiz.show_review));
       setSOpensAt(toDateTimeLocalValue(data.quiz.opens_at));
       setSClosesAt(toDateTimeLocalValue(data.quiz.closes_at));
+      setSQuestionLimit(
+        data.quiz.question_limit ? String(data.quiz.question_limit) : ""
+      );
+      setSNotice(data.quiz.notice ?? "");
       if (stuRes.ok) {
         const stuData = await stuRes.json();
         setDirectoryStudents(stuData.students ?? []);
@@ -285,6 +300,32 @@ export default function TestDetailClient({
     );
   }
 
+  async function handleRecalculateScores() {
+    if (
+      !confirm(
+        "Recalculate MCQ and total scores for all submitted attempts using the current answer keys?"
+      )
+    ) {
+      return;
+    }
+    setRegrading(true);
+    setRegradeMsg("");
+    const res = await fetch(`/api/admin/quizzes/${quizId}/regrade`, {
+      method: "POST",
+    });
+    const data = await res.json();
+    setRegrading(false);
+    if (!res.ok) {
+      setRegradeMsg(`Error: ${data.error || "Recalculation failed."}`);
+      return;
+    }
+    setRegradeMsg(
+      `Recalculated scores for ${data.regradedCount} submitted ${data.regradedCount === 1 ? "attempt" : "attempts"}.`
+    );
+    await loadResults();
+    setTimeout(() => setRegradeMsg(""), 4000);
+  }
+
   async function handleGrantExtraTime(attemptId: string, addMinutes = 5) {
     setGrantingTimeId(attemptId);
     const res = await fetch(`/api/admin/attempts/${attemptId}/extra-time`, {
@@ -358,6 +399,8 @@ export default function TestDetailClient({
         show_review: sShowReview,
         opens_at: sOpensAt ? new Date(sOpensAt).toISOString() : null,
         closes_at: sClosesAt ? new Date(sClosesAt).toISOString() : null,
+        question_limit: sQuestionLimit ? Number(sQuestionLimit) : null,
+        notice: sNotice,
       }),
     });
     const data = await res.json();
@@ -557,6 +600,34 @@ export default function TestDetailClient({
 
   const invalidImportRows =
     importRows?.filter((r) => r.errors.length > 0).length ?? 0;
+
+  const directoryCohorts = Array.from(
+    new Set(
+      directoryStudents.map((s) => (s.cohort ?? "").trim()).filter(Boolean)
+    )
+  ).sort();
+
+  const filteredResults = results.filter((att) => {
+    if (resultsFilter === "submitted" && att.status !== "submitted")
+      return false;
+    if (resultsFilter === "in_progress" && att.status !== "in_progress")
+      return false;
+    if (resultsFilter === "ungraded_code") {
+      if (codeQuestions.length === 0) return false;
+      const ansByQ = new Map(att.answers.map((a) => [a.question_id, a]));
+      const hasUngraded = codeQuestions.some((cq) => {
+        const a = ansByQ.get(cq.id);
+        return a?.manual_score === null || a?.manual_score === undefined;
+      });
+      if (!hasUngraded) return false;
+    }
+    const q = resultsSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      att.student_name.toLowerCase().includes(q) ||
+      att.student_id.toLowerCase().includes(q)
+    );
+  });
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F4EF]">
@@ -923,6 +994,15 @@ export default function TestDetailClient({
                   <RefreshCw className="h-3.5 w-3.5" />
                   Refresh
                 </button>
+                <button
+                  onClick={handleRecalculateScores}
+                  disabled={regrading}
+                  className="inline-flex items-center gap-1.5 border border-[#D8D2C7] bg-white px-3 py-2 text-xs font-semibold text-[#161614] hover:border-[#161614] disabled:opacity-50 cursor-pointer"
+                  title="Re-mark all submitted attempts if you edited an answer key"
+                >
+                  <Calculator className="h-3.5 w-3.5" />
+                  {regrading ? "Recalculating..." : "Recalculate"}
+                </button>
                 <a
                   href={`/api/admin/quizzes/${quizId}/results/export`}
                   className="inline-flex items-center gap-1.5 bg-[#143D30] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0D2B22]"
@@ -933,6 +1013,73 @@ export default function TestDetailClient({
               </div>
             </div>
 
+            {regradeMsg && (
+              <div
+                className={`border-l-2 px-3 py-2 text-xs font-medium ${
+                  regradeMsg.startsWith("Error:")
+                    ? "border-[#B42318] bg-[#FEF0EE] text-[#912018]"
+                    : "border-[#1F6E4A] bg-[#EBF5EF] text-[#1F6E4A]"
+                }`}
+              >
+                {regradeMsg}
+              </div>
+            )}
+
+            {/* Search & Filter Bar */}
+            {results.length > 0 && (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="relative flex-1 max-w-sm">
+                  <Search className="h-4 w-4 text-[#8C877E] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={resultsSearch}
+                    onChange={(e) => setResultsSearch(e.target.value)}
+                    placeholder="Search student name or ID..."
+                    className="w-full border border-[#D8D2C7] bg-white pl-9 pr-3 py-2 text-sm focus:border-[#143D30] focus:outline-none"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { id: "all", label: `All (${results.length})` },
+                      {
+                        id: "submitted",
+                        label: `Submitted (${results.filter((r) => r.status === "submitted").length})`,
+                      },
+                      {
+                        id: "in_progress",
+                        label: `In Progress (${results.filter((r) => r.status === "in_progress").length})`,
+                      },
+                      ...(codeQuestions.length > 0
+                        ? [{ id: "ungraded_code", label: "Ungraded Code" }]
+                        : []),
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() =>
+                        setResultsFilter(
+                          f.id as
+                            | "all"
+                            | "submitted"
+                            | "in_progress"
+                            | "ungraded_code"
+                        )
+                      }
+                      className={`px-2.5 py-1 text-xs font-semibold border cursor-pointer ${
+                        resultsFilter === f.id
+                          ? "bg-[#143D30] text-white border-[#143D30]"
+                          : "bg-white text-[#5E5B55] border-[#D8D2C7] hover:border-[#161614]"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {loadingResults ? (
               <div className="bg-white border border-[#E4DFD6] p-10 text-center text-sm text-[#5E5B55]">
                 Loading results...
@@ -941,9 +1088,13 @@ export default function TestDetailClient({
               <div className="bg-white border border-[#E4DFD6] p-10 text-center text-sm text-[#5E5B55]">
                 No candidates have started or submitted this assessment yet.
               </div>
+            ) : filteredResults.length === 0 ? (
+              <div className="bg-white border border-[#E4DFD6] p-8 text-center text-sm text-[#5E5B55]">
+                No submissions match your search or filter.
+              </div>
             ) : (
               <div className="bg-white border border-[#E4DFD6] divide-y divide-[#E4DFD6]">
-                {results.map((attempt) => {
+                {filteredResults.map((attempt) => {
                   const ansByQ = new Map(
                     attempt.answers.map((a) => [a.question_id, a])
                   );
@@ -1085,6 +1236,15 @@ export default function TestDetailClient({
                                 )}
                               </button>
                             )}
+                            <Link
+                              href={`/admin/attempts/${attempt.id}/print`}
+                              target="_blank"
+                              className="inline-flex items-center gap-1 border border-[#D8D2C7] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#161614] hover:border-[#161614]"
+                              title="Open printable result slip"
+                            >
+                              <Printer className="h-3.5 w-3.5" />
+                              Print
+                            </Link>
                             <button
                               type="button"
                               onClick={() => setResetTarget(attempt)}
@@ -1406,6 +1566,31 @@ export default function TestDetailClient({
                 </div>
               </div>
 
+              {directoryCohorts.length > 0 && (
+                <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] text-[#5E5B55]">
+                    Select cohort:
+                  </span>
+                  {directoryCohorts.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => {
+                        const ids = directoryStudents
+                          .filter((s) => (s.cohort ?? "").trim() === c)
+                          .map((s) => s.student_id);
+                        setSelectedStudentIds((prev) =>
+                          Array.from(new Set([...prev, ...ids]))
+                        );
+                      }}
+                      className="border border-[#C6E4D2] bg-[#EBF5EF] px-2 py-0.5 text-[11px] font-semibold text-[#143D30] hover:bg-[#D9EFE2] cursor-pointer"
+                    >
+                      + {c}
+                    </button>
+                  ))}
+                </div>
+              )}
+
               {directoryStudents.length === 0 ? (
                 <div className="border border-dashed border-[#D8D2C7] bg-[#FAF9F6] p-4 text-xs text-[#5E5B55]">
                   No students in your directory yet.{" "}
@@ -1456,6 +1641,40 @@ export default function TestDetailClient({
                   })}
                 </div>
               )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55] mb-1">
+                  Random Question Subset (optional)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  value={sQuestionLimit}
+                  onChange={(e) => setSQuestionLimit(e.target.value)}
+                  placeholder="Blank = serve all questions"
+                  className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-3 py-2 text-sm font-mono focus:bg-white focus:border-[#143D30] focus:outline-none"
+                />
+                <p className="mt-1 text-[11px] text-[#5E5B55]">
+                  Each student receives a random subset of this many questions.
+                </p>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55] mb-1">
+                  Test-Day Notice Banner (optional)
+                </label>
+                <input
+                  type="text"
+                  value={sNotice}
+                  onChange={(e) => setSNotice(e.target.value)}
+                  placeholder="e.g. Correction on Q12: assume list is non-empty"
+                  className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-3 py-2 text-sm focus:bg-white focus:border-[#143D30] focus:outline-none"
+                />
+                <p className="mt-1 text-[11px] text-[#5E5B55]">
+                  Shown at the top of the student&apos;s exam screen live.
+                </p>
+              </div>
             </div>
 
             <div>

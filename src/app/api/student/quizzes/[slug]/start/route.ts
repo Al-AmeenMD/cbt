@@ -55,7 +55,7 @@ export async function POST(request: Request, context: RouteContext) {
   const { data: quiz, error: quizErr } = await supabase
     .from("quizzes")
     .select(
-      "id, title, slug, instructions, duration_minutes, status, opens_at, closes_at, show_results, show_review, access_password"
+      "id, title, slug, instructions, duration_minutes, status, opens_at, closes_at, show_results, show_review, question_limit, notice, access_password"
     )
     .eq("slug", slug)
     .single();
@@ -143,8 +143,16 @@ export async function POST(request: Request, context: RouteContext) {
       );
     }
 
-    const shuffledQuestions = shuffleArray(questionList);
-    const shuffledOrder: ShuffledQuestionEntry[] = shuffledQuestions.map(
+    const shuffledAll = shuffleArray(questionList);
+    const limit =
+      typeof quiz.question_limit === "number" &&
+      quiz.question_limit > 0 &&
+      quiz.question_limit < shuffledAll.length
+        ? quiz.question_limit
+        : shuffledAll.length;
+    const servedQuestions = shuffledAll.slice(0, limit);
+
+    const shuffledOrder: ShuffledQuestionEntry[] = servedQuestions.map(
       (q) => ({
         questionId: q.id,
         optionIds:
@@ -158,7 +166,7 @@ export async function POST(request: Request, context: RouteContext) {
       })
     );
 
-    const maxScore = questionList.reduce(
+    const maxScore = servedQuestions.reduce(
       (sum, q) => sum + (Number(q.points) || 1),
       0
     );
@@ -328,6 +336,7 @@ export async function POST(request: Request, context: RouteContext) {
     startedAt: attempt.started_at,
     durationMinutes: effectiveDurationMinutes,
     extraMinutes: Number(attempt.extra_minutes ?? 0),
+    notice: quiz.notice ?? "",
     serverNow: new Date().toISOString(),
     questions: orderedQuestions,
     answers: answersMap,

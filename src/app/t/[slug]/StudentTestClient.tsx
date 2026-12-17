@@ -61,6 +61,7 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
   const [studentName, setStudentName] = useState("");
   const [studentId, setStudentId] = useState("");
   const [testPassword, setTestPassword] = useState("");
+  const [fromPortalLogin, setFromPortalLogin] = useState(false);
   const [starting, setStarting] = useState(false);
   const [entryError, setEntryError] = useState("");
 
@@ -192,6 +193,9 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
           if (portal?.studentName) setStudentName(portal.studentName);
           if (portal?.studentId) setStudentId(portal.studentId);
           if (portal?.testPassword) setTestPassword(portal.testPassword);
+          if (portal?.studentId && portal?.testPassword) {
+            setFromPortalLogin(true);
+          }
         }
       } catch {
         // ignore
@@ -411,17 +415,6 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
               </div>
             )}
 
-            {studentName && studentId && (
-              <div className="mt-4 rounded-xl bg-indigo-50 border border-indigo-200 px-4 py-3 flex items-center justify-between gap-2 text-sm">
-                <span className="font-semibold text-indigo-950">
-                  {studentName}
-                </span>
-                <span className="font-mono text-xs font-semibold text-indigo-700 bg-white px-2 py-0.5 rounded border border-indigo-200">
-                  {studentId}
-                </span>
-              </div>
-            )}
-
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -429,65 +422,71 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
               }}
               className="mt-6 space-y-4"
             >
-              <div>
-                <label
-                  htmlFor="student-name"
-                  className="block text-sm font-medium text-slate-700 mb-1"
-                >
-                  Full Name{" "}
-                  <span className="text-xs font-normal text-slate-400">
-                    (auto-filled if in student directory)
-                  </span>
-                </label>
-                <input
-                  id="student-name"
-                  type="text"
-                  value={studentName}
-                  onChange={(e) => setStudentName(e.target.value)}
-                  placeholder="e.g. Amina Bello"
-                  className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-                />
-              </div>
+              {fromPortalLogin ? (
+                <div className="rounded-xl bg-indigo-50 border border-indigo-200 p-4 space-y-2">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
+                    Student Details
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-sm">
+                    <span className="text-slate-600">Full Name</span>
+                    <span className="font-semibold text-slate-900">
+                      {studentName || "—"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-sm">
+                    <span className="text-slate-600">Student ID</span>
+                    <span className="font-mono font-semibold text-indigo-800 bg-white px-2.5 py-0.5 rounded border border-indigo-200">
+                      {studentId}
+                    </span>
+                  </div>
+                  <p className="pt-1 text-xs text-slate-500">
+                    One attempt per Student ID. If you refresh or disconnect,
+                    you will resume right where you left off.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <label
+                      htmlFor="student-id"
+                      className="block text-sm font-medium text-slate-700 mb-1"
+                    >
+                      Student ID
+                    </label>
+                    <input
+                      id="student-id"
+                      type="text"
+                      required
+                      value={studentId}
+                      onChange={(e) => setStudentId(e.target.value)}
+                      placeholder="e.g. PY2026-01"
+                      className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm font-mono uppercase focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                    />
+                    <p className="mt-1 text-xs text-slate-500">
+                      One attempt per Student ID. If you refresh or disconnect,
+                      enter the same ID to resume where you left off.
+                    </p>
+                  </div>
 
-              <div>
-                <label
-                  htmlFor="student-id"
-                  className="block text-sm font-medium text-slate-700 mb-1"
-                >
-                  Student ID
-                </label>
-                <input
-                  id="student-id"
-                  type="text"
-                  required
-                  value={studentId}
-                  onChange={(e) => setStudentId(e.target.value)}
-                  placeholder="e.g. PY2026-01"
-                  className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm font-mono uppercase focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-                />
-                <p className="mt-1 text-xs text-slate-500">
-                  One attempt per Student ID. If you refresh or disconnect,
-                  enter the same ID to resume where you left off.
-                </p>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="test-password"
-                  className="block text-sm font-medium text-slate-700 mb-1"
-                >
-                  Test Password
-                </label>
-                <input
-                  id="test-password"
-                  type="password"
-                  required
-                  value={testPassword}
-                  onChange={(e) => setTestPassword(e.target.value)}
-                  placeholder="Enter test password"
-                  className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-                />
-              </div>
+                  <div>
+                    <label
+                      htmlFor="test-password"
+                      className="block text-sm font-medium text-slate-700 mb-1"
+                    >
+                      Test Password
+                    </label>
+                    <input
+                      id="test-password"
+                      type="password"
+                      required
+                      value={testPassword}
+                      onChange={(e) => setTestPassword(e.target.value)}
+                      placeholder="Enter test password"
+                      className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                    />
+                  </div>
+                </>
+              )}
 
               {entryError && (
                 <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
@@ -502,6 +501,24 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
               >
                 {starting ? "Starting..." : "Start Test"}
               </button>
+
+              {fromPortalLogin && (
+                <div className="text-center">
+                  <Link
+                    href="/"
+                    onClick={() => {
+                      try {
+                        sessionStorage.removeItem("cbt_portal_auth");
+                      } catch {
+                        // ignore
+                      }
+                    }}
+                    className="text-xs text-slate-500 hover:text-indigo-600 underline underline-offset-4"
+                  >
+                    Not {studentName || studentId}? Sign in with a different ID
+                  </Link>
+                </div>
+              )}
             </form>
           </div>
         </div>

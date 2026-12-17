@@ -24,6 +24,7 @@ import {
   Search,
   Printer,
   Calculator,
+  BookCopy,
 } from "lucide-react";
 import type {
   Quiz,
@@ -134,6 +135,7 @@ export default function TestDetailClient({
   const [sOpensAt, setSOpensAt] = useState("");
   const [sClosesAt, setSClosesAt] = useState("");
   const [sQuestionLimit, setSQuestionLimit] = useState("");
+  const [sPassPercentage, setSPassPercentage] = useState("");
   const [sNotice, setSNotice] = useState("");
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsMsg, setSettingsMsg] = useState("");
@@ -158,6 +160,19 @@ export default function TestDetailClient({
   const [importRows, setImportRows] = useState<ExcelImportRow[] | null>(null);
   const [importing, setImporting] = useState(false);
   const [importMsg, setImportMsg] = useState("");
+
+  // Copy questions from another test modal
+  const [showCopyModal, setShowCopyModal] = useState(false);
+  const [otherQuizzes, setOtherQuizzes] = useState<
+    { id: string; title: string; question_count: number }[]
+  >([]);
+  const [copySourceQuizId, setCopySourceQuizId] = useState("");
+  const [copySourceQuestions, setCopySourceQuestions] = useState<Question[]>(
+    []
+  );
+  const [selectedCopyQIds, setSelectedCopyQIds] = useState<string[]>([]);
+  const [loadingCopySource, setLoadingCopySource] = useState(false);
+  const [copyingQuestions, setCopyingQuestions] = useState(false);
 
   // Results state
   const [results, setResults] = useState<ResultAttempt[]>([]);
@@ -211,6 +226,11 @@ export default function TestDetailClient({
       setSClosesAt(toDateTimeLocalValue(data.quiz.closes_at));
       setSQuestionLimit(
         data.quiz.question_limit ? String(data.quiz.question_limit) : ""
+      );
+      setSPassPercentage(
+        typeof data.quiz.pass_percentage === "number"
+          ? String(data.quiz.pass_percentage)
+          : ""
       );
       setSNotice(data.quiz.notice ?? "");
       if (stuRes.ok) {
@@ -298,6 +318,58 @@ export default function TestDetailClient({
         ? prev.filter((id) => id !== attemptId)
         : [...prev, attemptId]
     );
+  }
+
+  async function openCopyFromTestModal() {
+    setShowCopyModal(true);
+    setCopySourceQuizId("");
+    setCopySourceQuestions([]);
+    setSelectedCopyQIds([]);
+    const res = await fetch("/api/admin/quizzes", { cache: "no-store" });
+    if (res.ok) {
+      const data = await res.json();
+      const others = (data.quizzes ?? []).filter(
+        (q: { id: string; question_count: number }) =>
+          q.id !== quizId && q.question_count > 0
+      );
+      setOtherQuizzes(others);
+    }
+  }
+
+  async function handleSelectCopySource(sourceId: string) {
+    setCopySourceQuizId(sourceId);
+    setSelectedCopyQIds([]);
+    if (!sourceId) {
+      setCopySourceQuestions([]);
+      return;
+    }
+    setLoadingCopySource(true);
+    const res = await fetch(`/api/admin/quizzes/${sourceId}`, {
+      cache: "no-store",
+    });
+    setLoadingCopySource(false);
+    if (res.ok) {
+      const data = await res.json();
+      setCopySourceQuestions(data.questions ?? []);
+    }
+  }
+
+  async function handleConfirmCopyQuestions() {
+    if (selectedCopyQIds.length === 0) return;
+    setCopyingQuestions(true);
+    const res = await fetch(`/api/admin/quizzes/${quizId}/copy-questions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ questionIds: selectedCopyQIds }),
+    });
+    setCopyingQuestions(false);
+    if (res.ok) {
+      setShowCopyModal(false);
+      await loadTest();
+    } else {
+      const data = await res.json();
+      alert(data.error || "Failed to copy questions.");
+    }
   }
 
   async function handleRecalculateScores() {
@@ -400,6 +472,8 @@ export default function TestDetailClient({
         opens_at: sOpensAt ? new Date(sOpensAt).toISOString() : null,
         closes_at: sClosesAt ? new Date(sClosesAt).toISOString() : null,
         question_limit: sQuestionLimit ? Number(sQuestionLimit) : null,
+        pass_percentage:
+          sPassPercentage !== "" ? Number(sPassPercentage) : null,
         notice: sNotice,
       }),
     });
@@ -721,6 +795,13 @@ export default function TestDetailClient({
                 <Code2 className="h-4 w-4" />
                 Add Python Code Question
               </button>
+              <button
+                onClick={openCopyFromTestModal}
+                className="inline-flex items-center gap-1.5 border border-[#D8D2C7] bg-white px-4 py-2 text-sm font-semibold text-[#161614] hover:border-[#161614] cursor-pointer"
+              >
+                <BookCopy className="h-4 w-4 text-[#143D30]" />
+                Import from Another Test
+              </button>
             </div>
 
             {/* Excel Bulk Import */}
@@ -975,6 +1056,27 @@ export default function TestDetailClient({
                 <p className="text-xs text-[#5E5B55]">
                   MCQ answers are marked automatically. Enter manual marks for
                   code questions below.
+                  {typeof quiz.pass_percentage === "number" &&
+                    (() => {
+                      const subs = results.filter(
+                        (r) => r.status === "submitted"
+                      );
+                      if (subs.length === 0) return null;
+                      const passed = subs.filter((r) => {
+                        const pct =
+                          r.max_score > 0
+                            ? Math.round((r.total_score / r.max_score) * 100)
+                            : 0;
+                        return pct >= quiz.pass_percentage!;
+                      }).length;
+                      const passRate = Math.round((passed / subs.length) * 100);
+                      return (
+                        <span className="ml-2 inline-flex items-center font-mono font-semibold text-[#143D30] bg-[#EBF5EF] border border-[#C6E4D2] px-2 py-0.5">
+                          Pass rate: {passed}/{subs.length} ({passRate}% · pass ≥{" "}
+                          {quiz.pass_percentage}%)
+                        </span>
+                      );
+                    })()}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -1198,8 +1300,34 @@ export default function TestDetailClient({
                             <div className="text-[11px] uppercase tracking-[0.08em] text-[#5E5B55]">
                               Total
                             </div>
-                            <div className="font-serif text-xl font-semibold text-[#143D30] tabular-nums">
-                              {attempt.total_score} / {attempt.max_score}
+                            <div className="flex items-center gap-2 justify-end">
+                              <span className="font-serif text-xl font-semibold text-[#143D30] tabular-nums">
+                                {attempt.total_score} / {attempt.max_score}
+                              </span>
+                              {typeof quiz.pass_percentage === "number" &&
+                                attempt.status === "submitted" &&
+                                (() => {
+                                  const pct =
+                                    attempt.max_score > 0
+                                      ? Math.round(
+                                          (attempt.total_score /
+                                            attempt.max_score) *
+                                            100
+                                        )
+                                      : 0;
+                                  const ok = pct >= quiz.pass_percentage!;
+                                  return (
+                                    <span
+                                      className={`px-1.5 py-0.5 text-[10px] font-semibold uppercase border ${
+                                        ok
+                                          ? "bg-[#EBF5EF] text-[#1F6E4A] border-[#C6E4D2]"
+                                          : "bg-[#FEF0EE] text-[#B42318] border-[#F4C2BA]"
+                                      }`}
+                                    >
+                                      {ok ? "Pass" : "Fail"}
+                                    </span>
+                                  );
+                                })()}
                             </div>
                           </div>
                           <div className="flex items-center gap-1.5 pl-2 border-l border-[#E4DFD6]">
@@ -1662,19 +1790,37 @@ export default function TestDetailClient({
               </div>
               <div>
                 <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55] mb-1">
-                  Test-Day Notice Banner (optional)
+                  Pass Mark % (optional)
                 </label>
                 <input
-                  type="text"
-                  value={sNotice}
-                  onChange={(e) => setSNotice(e.target.value)}
-                  placeholder="e.g. Correction on Q12: assume list is non-empty"
-                  className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-3 py-2 text-sm focus:bg-white focus:border-[#143D30] focus:outline-none"
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={sPassPercentage}
+                  onChange={(e) => setSPassPercentage(e.target.value)}
+                  placeholder="e.g. 50 or 60"
+                  className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-3 py-2 text-sm font-mono focus:bg-white focus:border-[#143D30] focus:outline-none"
                 />
                 <p className="mt-1 text-[11px] text-[#5E5B55]">
-                  Shown at the top of the student&apos;s exam screen live.
+                  Shows Pass/Fail badges on Results, Slips, and Excel Export.
                 </p>
               </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55] mb-1">
+                Test-Day Notice Banner (optional)
+              </label>
+              <input
+                type="text"
+                value={sNotice}
+                onChange={(e) => setSNotice(e.target.value)}
+                placeholder="e.g. Correction on Q12: assume list is non-empty"
+                className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-3 py-2 text-sm focus:bg-white focus:border-[#143D30] focus:outline-none"
+              />
+              <p className="mt-1 text-[11px] text-[#5E5B55]">
+                Shown at the top of the student&apos;s exam screen live.
+              </p>
             </div>
 
             <div>
@@ -1771,6 +1917,134 @@ export default function TestDetailClient({
           </form>
         )}
       </main>
+
+      {/* Import Questions from Another Test Modal */}
+      {showCopyModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#161614]/50 p-4 overflow-y-auto">
+          <div className="w-full max-w-2xl bg-white border border-[#E4DFD6] border-t-[3px] border-t-[#143D30] p-6 my-8 space-y-4">
+            <h2 className="font-serif text-2xl font-medium text-[#161614]">
+              Import Questions from Another Test
+            </h2>
+
+            {otherQuizzes.length === 0 ? (
+              <p className="text-sm text-[#5E5B55]">
+                No other tests with questions were found.
+              </p>
+            ) : (
+              <>
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55] mb-1">
+                    Source Assessment
+                  </label>
+                  <select
+                    value={copySourceQuizId}
+                    onChange={(e) => handleSelectCopySource(e.target.value)}
+                    className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-3 py-2 text-sm"
+                  >
+                    <option value="">Select a test...</option>
+                    {otherQuizzes.map((oq) => (
+                      <option key={oq.id} value={oq.id}>
+                        {oq.title} ({oq.question_count} questions)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {loadingCopySource ? (
+                  <p className="text-xs text-[#5E5B55]">Loading questions...</p>
+                ) : copySourceQuestions.length > 0 ? (
+                  <div>
+                    <div className="flex items-center justify-between mb-2 text-xs">
+                      <span className="font-semibold text-[#161614]">
+                        {selectedCopyQIds.length} of{" "}
+                        {copySourceQuestions.length} selected
+                      </span>
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSelectedCopyQIds(
+                              copySourceQuestions.map((q) => q.id)
+                            )
+                          }
+                          className="text-[#143D30] font-semibold hover:underline cursor-pointer"
+                        >
+                          Select all
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedCopyQIds([])}
+                          className="text-[#5E5B55] hover:underline cursor-pointer"
+                        >
+                          Clear
+                        </button>
+                      </div>
+                    </div>
+                    <div className="max-h-72 overflow-y-auto border border-[#D8D2C7] divide-y divide-[#EFECE6]">
+                      {copySourceQuestions.map((sq, idx) => {
+                        const checked = selectedCopyQIds.includes(sq.id);
+                        return (
+                          <label
+                            key={sq.id}
+                            className="flex items-start gap-3 px-3.5 py-2.5 text-xs hover:bg-[#FAF9F6] cursor-pointer"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setSelectedCopyQIds((prev) => [
+                                    ...prev,
+                                    sq.id,
+                                  ]);
+                                } else {
+                                  setSelectedCopyQIds((prev) =>
+                                    prev.filter((id) => id !== sq.id)
+                                  );
+                                }
+                              }}
+                              className="mt-0.5 h-4 w-4 accent-[#143D30]"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <span className="font-mono font-bold text-[#5E5B55] mr-1.5">
+                                Q{idx + 1} · {sq.type.toUpperCase()} ({sq.points}
+                                pt)
+                              </span>
+                              <span className="text-[#161614] line-clamp-2">
+                                {sq.prompt}
+                              </span>
+                            </div>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null}
+              </>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowCopyModal(false)}
+                className="border border-[#D8D2C7] px-4 py-2 text-sm font-medium text-[#161614] hover:border-[#161614] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={selectedCopyQIds.length === 0 || copyingQuestions}
+                onClick={handleConfirmCopyQuestions}
+                className="bg-[#143D30] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0D2B22] disabled:opacity-50 cursor-pointer"
+              >
+                {copyingQuestions
+                  ? "Copying..."
+                  : `Copy ${selectedCopyQIds.length || ""} Questions`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Reset Attempt Confirmation Modal */}
       {resetTarget && (

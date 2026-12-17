@@ -102,6 +102,21 @@ export default async function PrintableResultSlipPage({
                   ({pct}%)
                 </span>
               </div>
+              {typeof quiz?.pass_percentage === "number" &&
+                attempt.status === "submitted" && (
+                  <div className="mt-1">
+                    <span
+                      className={`inline-block px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.1em] border ${
+                        pct >= quiz.pass_percentage
+                          ? "bg-[#EBF5EF] text-[#1F6E4A] border-[#C6E4D2]"
+                          : "bg-[#FEF0EE] text-[#B42318] border-[#F4C2BA]"
+                      }`}
+                    >
+                      {pct >= quiz.pass_percentage ? "PASS" : "FAIL"} (Pass
+                      mark: {quiz.pass_percentage}%)
+                    </span>
+                  </div>
+                )}
             </div>
           </div>
 

@@ -53,6 +53,7 @@ export default function AdminDashboardClient() {
   const [opensAt, setOpensAt] = useState("");
   const [closesAt, setClosesAt] = useState("");
   const [questionLimit, setQuestionLimit] = useState("");
+  const [passPercentage, setPassPercentage] = useState("");
   const [notice, setNotice] = useState("");
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState("");
@@ -118,6 +119,7 @@ export default function AdminDashboardClient() {
           opens_at: opensAt ? new Date(opensAt).toISOString() : null,
           closes_at: closesAt ? new Date(closesAt).toISOString() : null,
           question_limit: questionLimit ? Number(questionLimit) : null,
+          pass_percentage: passPercentage !== "" ? Number(passPercentage) : null,
           notice,
           status: "closed",
         }),
@@ -140,6 +142,7 @@ export default function AdminDashboardClient() {
       setOpensAt("");
       setClosesAt("");
       setQuestionLimit("");
+      setPassPercentage("");
       setNotice("");
       setCreating(false);
       router.push(`/admin/tests/${data.quiz.id}`);
@@ -649,16 +652,31 @@ export default function AdminDashboardClient() {
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55] mb-1">
-                    Test-Day Notice (optional)
+                    Pass Mark % (optional)
                   </label>
                   <input
-                    type="text"
-                    value={notice}
-                    onChange={(e) => setNotice(e.target.value)}
-                    placeholder="e.g. Assume Python 3.12"
-                    className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-3 py-2 text-sm focus:bg-white focus:border-[#143D30] focus:outline-none"
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={passPercentage}
+                    onChange={(e) => setPassPercentage(e.target.value)}
+                    placeholder="e.g. 50 or 60"
+                    className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-3 py-2 text-sm font-mono focus:bg-white focus:border-[#143D30] focus:outline-none"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55] mb-1">
+                  Test-Day Notice (optional)
+                </label>
+                <input
+                  type="text"
+                  value={notice}
+                  onChange={(e) => setNotice(e.target.value)}
+                  placeholder="e.g. Assume Python 3.12"
+                  className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-3 py-2 text-sm focus:bg-white focus:border-[#143D30] focus:outline-none"
+                />
               </div>
 
               <div>

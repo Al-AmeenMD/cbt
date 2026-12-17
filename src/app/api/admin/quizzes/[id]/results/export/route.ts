@@ -73,14 +73,31 @@ export async function GET(_request: Request, context: RouteContext) {
           : "";
     });
 
+    const totalScore = Number(attempt.total_score ?? 0);
+    const maxScore = Number(attempt.max_score ?? 0);
+    const percentage =
+      maxScore > 0 ? Math.round((totalScore / maxScore) * 100) : 0;
+    const passPct =
+      typeof quiz.pass_percentage === "number" ? quiz.pass_percentage : null;
+    const outcome =
+      attempt.status !== "submitted"
+        ? "In Progress"
+        : passPct === null
+          ? "—"
+          : percentage >= passPct
+            ? "Pass"
+            : "Fail";
+
     return {
       studentName: attempt.student_name,
       studentId: attempt.student_id,
       status: attempt.status,
       mcqScore: Number(attempt.mcq_score ?? 0),
       manualScore: Number(attempt.manual_score ?? 0),
-      totalScore: Number(attempt.total_score ?? 0),
-      maxScore: Number(attempt.max_score ?? 0),
+      totalScore,
+      maxScore,
+      percentage,
+      outcome,
       tabSwitches: Number(attempt.tab_switches ?? 0),
       extraMinutes: Number(attempt.extra_minutes ?? 0),
       startedAt: attempt.started_at

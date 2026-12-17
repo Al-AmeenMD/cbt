@@ -87,6 +87,11 @@ export async function POST(request: Request) {
     rawLimit === null || rawLimit === undefined || rawLimit === ""
       ? null
       : Number(rawLimit);
+  const rawPass = body?.pass_percentage;
+  const passPercentage =
+    rawPass === null || rawPass === undefined || rawPass === ""
+      ? null
+      : Number(rawPass);
   const notice = typeof body?.notice === "string" ? body.notice.trim() : "";
   const status = body?.status === "open" ? "open" : "closed";
 
@@ -129,6 +134,18 @@ export async function POST(request: Request) {
     );
   }
 
+  if (
+    passPercentage !== null &&
+    (!Number.isInteger(passPercentage) ||
+      passPercentage < 0 ||
+      passPercentage > 100)
+  ) {
+    return NextResponse.json(
+      { error: "Pass mark must be a whole number between 0 and 100." },
+      { status: 400 }
+    );
+  }
+
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
     .from("quizzes")
@@ -143,6 +160,7 @@ export async function POST(request: Request) {
       opens_at: opensAt,
       closes_at: closesAt,
       question_limit: questionLimit,
+      pass_percentage: passPercentage,
       notice,
       access_password: accessPassword,
     })

@@ -47,6 +47,7 @@ export async function POST(_request: Request, context: RouteContext) {
       opens_at: sourceQuiz.opens_at ?? null,
       closes_at: sourceQuiz.closes_at ?? null,
       question_limit: sourceQuiz.question_limit ?? null,
+      pass_percentage: sourceQuiz.pass_percentage ?? null,
       notice: sourceQuiz.notice ?? "",
       access_password: sourceQuiz.access_password || "",
     })

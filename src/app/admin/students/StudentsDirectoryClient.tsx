@@ -472,7 +472,12 @@ export default function StudentsDirectoryClient() {
                             className="w-32 border border-[#D8D2C7] px-2 py-1 text-xs font-mono uppercase"
                           />
                         ) : (
-                          s.student_id
+                          <Link
+                            href={`/admin/students/${s.id}`}
+                            className="hover:underline"
+                          >
+                            {s.student_id}
+                          </Link>
                         )}
                       </td>
                       <td className="px-4 py-3 text-[#161614]">
@@ -484,7 +489,12 @@ export default function StudentsDirectoryClient() {
                             className="w-full max-w-xs border border-[#D8D2C7] px-2 py-1 text-sm"
                           />
                         ) : (
-                          s.full_name
+                          <Link
+                            href={`/admin/students/${s.id}`}
+                            className="hover:text-[#143D30] hover:underline"
+                          >
+                            {s.full_name}
+                          </Link>
                         )}
                       </td>
                       <td className="px-4 py-3">
@@ -525,6 +535,12 @@ export default function StudentsDirectoryClient() {
                           </div>
                         ) : (
                           <div className="inline-flex items-center gap-1.5">
+                            <Link
+                              href={`/admin/students/${s.id}`}
+                              className="border border-[#D8D2C7] px-2 py-1 text-xs font-semibold text-[#143D30] hover:border-[#143D30]"
+                            >
+                              History
+                            </Link>
                             <button
                               onClick={() => startEdit(s)}
                               className="border border-[#D8D2C7] p-1.5 text-[#5E5B55] hover:text-[#161614] hover:border-[#161614] cursor-pointer"

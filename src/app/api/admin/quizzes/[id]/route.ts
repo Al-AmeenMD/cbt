@@ -155,6 +155,21 @@ export async function PATCH(request: Request, context: RouteContext) {
     }
   }
 
+  if (body.pass_percentage !== undefined) {
+    if (body.pass_percentage === null || body.pass_percentage === "") {
+      updates.pass_percentage = null;
+    } else {
+      const pp = Number(body.pass_percentage);
+      if (!Number.isInteger(pp) || pp < 0 || pp > 100) {
+        return NextResponse.json(
+          { error: "Pass mark must be a whole number between 0 and 100." },
+          { status: 400 }
+        );
+      }
+      updates.pass_percentage = pp;
+    }
+  }
+
   if (typeof body.notice === "string") {
     updates.notice = body.notice.trim();
   }

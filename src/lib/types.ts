@@ -22,6 +22,7 @@ export interface Quiz {
   opens_at: string | null;
   closes_at: string | null;
   question_limit: number | null;
+  pass_percentage: number | null;
   notice: string;
   access_password: string;
   created_at: string;

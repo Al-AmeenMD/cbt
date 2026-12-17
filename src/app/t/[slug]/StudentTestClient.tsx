@@ -14,6 +14,7 @@ import {
   ArrowLeft,
   Flag,
   XCircle,
+  WifiOff,
 } from "lucide-react";
 import type { PublicQuestion, StudentReviewItem } from "@/lib/types";
 import FormattedPrompt from "@/components/FormattedPrompt";
@@ -77,7 +78,10 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
   const [flaggedIds, setFlaggedIds] = useState<string[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [remainingMs, setRemainingMs] = useState<number | null>(null);
-  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [saveState, setSaveState] = useState<
+    "idle" | "saving" | "saved" | "offline" | "error"
+  >("idle");
+  const [pendingCount, setPendingCount] = useState(0);
   const [examError, setExamError] = useState("");
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -94,6 +98,71 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
   const autoSubmittedRef = useRef<boolean>(false);
   const lastTabSwitchRef = useRef<number>(0);
   const codeDebounceRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const pendingQueueRef = useRef<
+    Record<string, { selectedOptionId?: string | null; codeAnswer?: string | null }>
+  >({});
+
+  const persistPendingQueue = useCallback((attId: string) => {
+    const queue = pendingQueueRef.current;
+    const count = Object.keys(queue).length;
+    setPendingCount(count);
+    try {
+      if (count > 0) {
+        localStorage.setItem(`cbt_pending_${attId}`, JSON.stringify(queue));
+      } else {
+        localStorage.removeItem(`cbt_pending_${attId}`);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const flushPendingQueue = useCallback(async () => {
+    if (!attemptId || !activeStudentId) return;
+    const entries = Object.entries(pendingQueueRef.current);
+    if (entries.length === 0) return;
+
+    setSaveState("saving");
+    let anyFailed = false;
+
+    for (const [questionId, payload] of entries) {
+      try {
+        const res = await fetch(`/api/student/attempts/${attemptId}/answer`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            studentId: activeStudentId,
+            questionId,
+            ...payload,
+          }),
+        });
+        const data = await res.json();
+        if (res.ok) {
+          delete pendingQueueRef.current[questionId];
+          if (
+            typeof data?.durationMinutes === "number" &&
+            startedAtMsRef.current > 0
+          ) {
+            deadlineMsRef.current =
+              startedAtMsRef.current + data.durationMinutes * 60_000;
+          }
+          if (typeof data?.notice === "string") {
+            setNotice(data.notice);
+          }
+        } else if (data?.expired) {
+          delete pendingQueueRef.current[questionId];
+          setExamError(data.error);
+        } else {
+          anyFailed = true;
+        }
+      } catch {
+        anyFailed = true;
+      }
+    }
+
+    persistPendingQueue(attemptId);
+    setSaveState(anyFailed ? "offline" : "saved");
+  }, [attemptId, activeStudentId, persistPendingQueue]);
 
   const startOrResume = useCallback(
     async (name: string, id: string, password: string, isAutoResume = false) => {
@@ -222,6 +291,11 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
       }
       codeDebounceRef.current = {};
 
+      // Flush any offline-queued answers before submitting
+      if (Object.keys(pendingQueueRef.current).length > 0) {
+        await flushPendingQueue();
+      }
+
       try {
         const res = await fetch(`/api/student/attempts/${attemptId}/submit`, {
           method: "POST",
@@ -251,7 +325,7 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
         setSubmitting(false);
       }
     },
-    [attemptId, activeStudentId, submitting]
+    [attemptId, activeStudentId, submitting, flushPendingQueue]
   );
 
   useEffect(() => {
@@ -304,6 +378,51 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
     };
   }, [phase, attemptId, activeStudentId]);
 
+  // Restore and auto-sync offline pending answers on reconnect or every 5s
+  useEffect(() => {
+    if (phase !== "active" || !attemptId) return;
+
+    try {
+      const raw = localStorage.getItem(`cbt_pending_${attemptId}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          pendingQueueRef.current = { ...parsed, ...pendingQueueRef.current };
+          const count = Object.keys(pendingQueueRef.current).length;
+          if (count > 0) {
+            setTimeout(() => {
+              setPendingCount(count);
+              void flushPendingQueue();
+            }, 0);
+          }
+        }
+      }
+    } catch {
+      // ignore
+    }
+
+    const handleOnline = () => {
+      void flushPendingQueue();
+    };
+    const handleOffline = () => {
+      setSaveState("offline");
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    const retryInterval = setInterval(() => {
+      if (Object.keys(pendingQueueRef.current).length > 0) {
+        void flushPendingQueue();
+      }
+    }, 5000);
+
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      clearInterval(retryInterval);
+    };
+  }, [phase, attemptId, flushPendingQueue]);
+
   async function saveAnswerToServer(
     questionId: string,
     payload: { selectedOptionId?: string | null; codeAnswer?: string | null }
@@ -322,11 +441,19 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
       });
       const data = await res.json();
       if (!res.ok) {
-        setSaveState("error");
         if (data?.expired) {
+          setSaveState("error");
           setExamError(data.error);
+          return;
         }
+        pendingQueueRef.current[questionId] = payload;
+        persistPendingQueue(attemptId);
+        setSaveState("offline");
         return;
+      }
+      if (pendingQueueRef.current[questionId]) {
+        delete pendingQueueRef.current[questionId];
+        persistPendingQueue(attemptId);
       }
       if (
         typeof data?.durationMinutes === "number" &&
@@ -338,9 +465,13 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
       if (typeof data?.notice === "string") {
         setNotice(data.notice);
       }
-      setSaveState("saved");
+      setSaveState(
+        Object.keys(pendingQueueRef.current).length > 0 ? "offline" : "saved"
+      );
     } catch {
-      setSaveState("error");
+      pendingQueueRef.current[questionId] = payload;
+      persistPendingQueue(attemptId);
+      setSaveState("offline");
     }
   }
 
@@ -405,6 +536,53 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
     }, 0);
     return () => clearTimeout(id);
   }, [storageKey]);
+
+  // Keyboard shortcuts during active exam (disabled inside textarea/input & modal)
+  useEffect(() => {
+    if (phase !== "active" || showConfirmModal) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === "textarea" || tag === "input" || target?.isContentEditable) {
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      const q = questions[currentIdx];
+      if (!q) return;
+
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        setCurrentIdx((i) => Math.max(0, i - 1));
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        setCurrentIdx((i) => Math.min(questions.length - 1, i + 1));
+      } else if (e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        toggleFlag(q.id);
+      } else if (q.type === "mcq") {
+        const map: Record<string, number> = {
+          a: 0,
+          b: 1,
+          c: 2,
+          d: 3,
+          "1": 0,
+          "2": 1,
+          "3": 2,
+          "4": 3,
+        };
+        const optIndex = map[e.key.toLowerCase()];
+        if (optIndex !== undefined && q.options[optIndex]) {
+          e.preventDefault();
+          handleSelectOption(q.id, q.options[optIndex].id);
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  });
 
   const answeredCount = questions.filter((q) => {
     const a = answers[q.id];
@@ -756,6 +934,14 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
                   <span className="hidden sm:inline">Saved</span>
                 </>
               )}
+              {saveState === "offline" && (
+                <span className="inline-flex items-center gap-1 text-[#A15C07] font-semibold">
+                  <WifiOff className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">
+                    Offline{pendingCount > 0 ? ` (${pendingCount} queued)` : ""}
+                  </span>
+                </span>
+              )}
               {saveState === "error" && (
                 <span className="text-[#B42318]">Error</span>
               )}
@@ -975,6 +1161,9 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
               );
             })}
           </div>
+          <p className="hidden sm:block mt-3 pt-2.5 border-t border-[#EFECE6] text-[11px] font-mono text-[#8C877E]">
+            Shortcuts: A–D select &middot; ← → navigate &middot; F flag
+          </p>
         </div>
       </main>
 

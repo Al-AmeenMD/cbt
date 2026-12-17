@@ -240,6 +240,8 @@ export interface ResultsExportRow {
   manualScore: number;
   totalScore: number;
   maxScore: number;
+  percentage: number;
+  outcome: string;
   tabSwitches: number;
   extraMinutes: number;
   startedAt: string;
@@ -259,6 +261,8 @@ export function buildResultsExportBuffer(
     "Manual Score": r.manualScore,
     "Total Score": r.totalScore,
     "Max Score": r.maxScore,
+    "Percentage (%)": r.percentage,
+    Outcome: r.outcome,
     "Tab Switches": r.tabSwitches,
     "Extra Minutes": r.extraMinutes,
     "Started At": r.startedAt,

@@ -165,6 +165,7 @@ export default function TestDetailClient({
   const [resultsServerNow, setResultsServerNow] = useState<string>("");
   const [autoRefresh, setAutoRefresh] = useState(false);
   const [expandedAttemptIds, setExpandedAttemptIds] = useState<string[]>([]);
+  const [showAccuracy, setShowAccuracy] = useState(false);
   const [resetTarget, setResetTarget] = useState<ResultAttempt | null>(null);
   const [resetting, setResetting] = useState(false);
   const [grantingTimeId, setGrantingTimeId] = useState<string | null>(null);
@@ -932,51 +933,6 @@ export default function TestDetailClient({
               </div>
             </div>
 
-            {/* Per-Question MCQ Accuracy Analytics */}
-            {questionAnalytics.length > 0 &&
-              questionAnalytics[0].totalSubmitted > 0 && (
-                <div className="bg-white border border-[#E4DFD6] p-5">
-                  <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#EFECE6] mb-3.5">
-                    <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#143D30]">
-                      Question Accuracy ({questionAnalytics[0].totalSubmitted}{" "}
-                      submitted)
-                    </h3>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
-                    {questionAnalytics.map((qa, idx) => {
-                      const barColor =
-                        qa.accuracyPercent >= 70
-                          ? "bg-[#1F6E4A]"
-                          : qa.accuracyPercent >= 40
-                            ? "bg-[#C67A08]"
-                            : "bg-[#B42318]";
-                      return (
-                        <div key={qa.questionId} className="space-y-1">
-                          <div className="flex items-center justify-between gap-2 text-xs">
-                            <span className="truncate text-[#161614]">
-                              <span className="font-mono font-bold text-[#5E5B55] mr-1.5">
-                                Q{idx + 1}
-                              </span>
-                              {qa.prompt}
-                            </span>
-                            <span className="font-mono font-semibold text-[#161614] shrink-0">
-                              {qa.accuracyPercent}% ({qa.correctCount}/
-                              {qa.totalSubmitted})
-                            </span>
-                          </div>
-                          <div className="h-1.5 w-full bg-[#EFECE6] overflow-hidden">
-                            <div
-                              className={`h-full ${barColor}`}
-                              style={{ width: `${qa.accuracyPercent}%` }}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
             {loadingResults ? (
               <div className="bg-white border border-[#E4DFD6] p-10 text-center text-sm text-[#5E5B55]">
                 Loading results...
@@ -1277,6 +1233,73 @@ export default function TestDetailClient({
                 })}
               </div>
             )}
+
+            {/* Collapsible Per-Question MCQ Accuracy Analytics (below individual results) */}
+            {questionAnalytics.length > 0 &&
+              questionAnalytics[0].totalSubmitted > 0 && (
+                <div className="bg-white border border-[#E4DFD6]">
+                  <button
+                    type="button"
+                    onClick={() => setShowAccuracy((prev) => !prev)}
+                    className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-[#FAF9F6] transition-colors cursor-pointer"
+                  >
+                    <div>
+                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#143D30]">
+                        Question Accuracy ({questionAnalytics.length} MCQs ·{" "}
+                        {questionAnalytics[0].totalSubmitted} submitted)
+                      </h3>
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#5E5B55]">
+                      {showAccuracy ? (
+                        <>
+                          Hide
+                          <ChevronUp className="h-4 w-4" />
+                        </>
+                      ) : (
+                        <>
+                          Show
+                          <ChevronDown className="h-4 w-4" />
+                        </>
+                      )}
+                    </span>
+                  </button>
+
+                  {showAccuracy && (
+                    <div className="px-5 pb-5 pt-4 border-t border-[#EFECE6] grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
+                      {questionAnalytics.map((qa, idx) => {
+                        const barColor =
+                          qa.accuracyPercent >= 70
+                            ? "bg-[#1F6E4A]"
+                            : qa.accuracyPercent >= 40
+                              ? "bg-[#C67A08]"
+                              : "bg-[#B42318]";
+                        return (
+                          <div key={qa.questionId} className="space-y-1">
+                            <div className="flex items-center justify-between gap-2 text-xs">
+                              <span className="truncate text-[#161614]">
+                                <span className="font-mono font-bold text-[#5E5B55] mr-1.5">
+                                  Q{idx + 1}
+                                </span>
+                                {qa.prompt}
+                              </span>
+                              <span className="font-mono font-semibold text-[#161614] shrink-0">
+                                {qa.accuracyPercent}% ({qa.correctCount}/
+                                {qa.totalSubmitted})
+                              </span>
+                            </div>
+                            <div className="h-1.5 w-full bg-[#EFECE6] overflow-hidden">
+                              <div
+                                className={`h-full ${barColor}`}
+                                style={{ width: `${qa.accuracyPercent}%` }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
           </div>
         )}
 

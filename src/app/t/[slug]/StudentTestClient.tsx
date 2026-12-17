@@ -579,7 +579,7 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
               }}
               className="inline-flex items-center justify-center rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
-              Return to Test Portal
+              Return to ExamDesk
             </Link>
           </div>
         </div>

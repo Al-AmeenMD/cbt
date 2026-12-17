@@ -188,9 +188,9 @@ export default function AdminDashboardClient() {
               className="flex items-center gap-2 font-semibold text-slate-900 text-lg"
             >
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white text-sm font-bold">
-                CBT
+                ED
               </span>
-              <span>Admin Dashboard</span>
+              <span>ExamDesk Admin</span>
             </Link>
           </div>
           <div className="flex items-center gap-3">

@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "CBT Exam Portal",
+  title: "ExamDesk",
   description: "Simple, reliable computer-based testing portal",
 };
 

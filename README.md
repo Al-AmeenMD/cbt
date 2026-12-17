@@ -1,4 +1,4 @@
-# CBT Exam Portal
+# ExamDesk
 
 A simple, reliable Computer-Based Test (CBT) web app for running multiple separate tests, built with **Next.js (App Router)**, **TypeScript**, **Tailwind CSS**, and **Supabase**, ready to deploy on **Vercel**.
 

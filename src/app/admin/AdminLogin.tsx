@@ -42,7 +42,7 @@ export default function AdminLogin() {
           className="inline-flex items-center gap-1.5 text-sm text-slate-600 hover:text-slate-900 mb-6"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to Student Portal
+          Back to ExamDesk
         </Link>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">

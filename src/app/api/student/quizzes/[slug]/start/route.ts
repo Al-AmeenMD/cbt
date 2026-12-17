@@ -9,7 +9,7 @@ export async function POST(request: Request, context: RouteContext) {
   const { slug } = await context.params;
   const body = await request.json();
 
-  const studentName =
+  const rawStudentName =
     typeof body?.studentName === "string" ? body.studentName.trim() : "";
   const rawStudentId =
     typeof body?.studentId === "string" ? body.studentId : "";
@@ -17,12 +17,6 @@ export async function POST(request: Request, context: RouteContext) {
   const testPassword =
     typeof body?.testPassword === "string" ? body.testPassword.trim() : "";
 
-  if (!studentName) {
-    return NextResponse.json(
-      { error: "Please enter your full name." },
-      { status: 400 }
-    );
-  }
   if (!studentId) {
     return NextResponse.json(
       { error: "Please enter your student ID." },
@@ -37,6 +31,22 @@ export async function POST(request: Request, context: RouteContext) {
   }
 
   const supabase = getSupabaseAdmin();
+
+  // Resolve official student name from directory if present
+  const { data: directoryStudent } = await supabase
+    .from("students")
+    .select("full_name")
+    .eq("student_id", studentId)
+    .maybeSingle();
+
+  const studentName = directoryStudent?.full_name?.trim() || rawStudentName;
+
+  if (!studentName) {
+    return NextResponse.json(
+      { error: "Please enter your full name." },
+      { status: 400 }
+    );
+  }
 
   const { data: quiz, error: quizErr } = await supabase
     .from("quizzes")

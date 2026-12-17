@@ -22,6 +22,9 @@ export default function StudentPortalClient() {
   const [loggedInStudentId, setLoggedInStudentId] = useState<string | null>(
     null
   );
+  const [loggedInStudentName, setLoggedInStudentName] = useState<string | null>(
+    null
+  );
   const [quizzes, setQuizzes] = useState<AssignedQuiz[]>([]);
 
   async function handleLogin(e: React.FormEvent) {
@@ -46,6 +49,7 @@ export default function StudentPortalClient() {
           "cbt_portal_auth",
           JSON.stringify({
             studentId: data.studentId,
+            studentName: data.studentName ?? "",
             testPassword: password.trim(),
           })
         );
@@ -54,6 +58,7 @@ export default function StudentPortalClient() {
       }
 
       setLoggedInStudentId(data.studentId);
+      setLoggedInStudentName(data.studentName ?? null);
       setQuizzes(data.quizzes ?? []);
       setLoading(false);
     } catch {
@@ -64,6 +69,7 @@ export default function StudentPortalClient() {
 
   function handleSignOut() {
     setLoggedInStudentId(null);
+    setLoggedInStudentName(null);
     setQuizzes([]);
     setPassword("");
     setError("");
@@ -154,15 +160,26 @@ export default function StudentPortalClient() {
       <div className="flex flex-wrap items-center justify-between gap-3 mb-8">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-            Your Assigned Tests
+            {loggedInStudentName
+              ? `Welcome, ${loggedInStudentName}`
+              : "Your Assigned Tests"}
           </h1>
-          <p className="mt-1 text-sm text-slate-600 flex items-center gap-1.5">
-            <User className="h-4 w-4 text-slate-400" />
-            Signed in as{" "}
-            <span className="font-mono font-semibold text-slate-800">
-              {loggedInStudentId}
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-white border border-slate-200 px-3 py-1 text-xs font-medium text-slate-700">
+              <User className="h-3.5 w-3.5 text-indigo-600" />
+              {loggedInStudentName ? (
+                <>
+                  <span className="font-semibold text-slate-900">
+                    {loggedInStudentName}
+                  </span>
+                  <span className="text-slate-300">|</span>
+                </>
+              ) : null}
+              <span className="font-mono font-semibold text-indigo-700">
+                {loggedInStudentId}
+              </span>
             </span>
-          </p>
+          </div>
         </div>
         <button
           onClick={handleSignOut}

@@ -18,7 +18,13 @@ import {
   AlertCircle,
   CheckCircle2,
 } from "lucide-react";
-import type { Quiz, Question, ExcelImportRow, QuestionType } from "@/lib/types";
+import type {
+  Quiz,
+  Question,
+  ExcelImportRow,
+  QuestionType,
+  StudentRecord,
+} from "@/lib/types";
 import { parseQuestionsExcel } from "@/lib/excel";
 
 interface CodeQuestionMeta {
@@ -77,7 +83,8 @@ export default function TestDetailClient({
   const [sSlug, setSSlug] = useState("");
   const [sDuration, setSDuration] = useState(30);
   const [sPassword, setSPassword] = useState("");
-  const [sAssignedStudents, setSAssignedStudents] = useState("");
+  const [directoryStudents, setDirectoryStudents] = useState<StudentRecord[]>([]);
+  const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
   const [sInstructions, setSInstructions] = useState("");
   const [sStatus, setSStatus] = useState<"open" | "closed">("closed");
   const [sShowResults, setSShowResults] = useState(false);
@@ -115,9 +122,10 @@ export default function TestDetailClient({
 
   const loadTest = useCallback(async () => {
     try {
-      const res = await fetch(`/api/admin/quizzes/${quizId}`, {
-        cache: "no-store",
-      });
+      const [res, stuRes] = await Promise.all([
+        fetch(`/api/admin/quizzes/${quizId}`, { cache: "no-store" }),
+        fetch("/api/admin/students", { cache: "no-store" }),
+      ]);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to load test.");
       setError("");
@@ -127,14 +135,16 @@ export default function TestDetailClient({
       setSSlug(data.quiz.slug);
       setSDuration(data.quiz.duration_minutes);
       setSPassword(data.quiz.access_password ?? "");
-      setSAssignedStudents(
-        Array.isArray(data.assignedStudentIds)
-          ? data.assignedStudentIds.join("\n")
-          : ""
+      setSelectedStudentIds(
+        Array.isArray(data.assignedStudentIds) ? data.assignedStudentIds : []
       );
       setSInstructions(data.quiz.instructions);
       setSStatus(data.quiz.status);
       setSShowResults(data.quiz.show_results);
+      if (stuRes.ok) {
+        const stuData = await stuRes.json();
+        setDirectoryStudents(stuData.students ?? []);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load test.");
     } finally {
@@ -216,7 +226,7 @@ export default function TestDetailClient({
         slug: sSlug,
         duration_minutes: Number(sDuration),
         access_password: sPassword,
-        assigned_student_ids: sAssignedStudents,
+        assigned_student_ids: selectedStudentIds,
         instructions: sInstructions,
         status: sStatus,
         show_results: sShowResults,
@@ -230,7 +240,7 @@ export default function TestDetailClient({
     }
     setQuiz(data.quiz);
     if (Array.isArray(data.assignedStudentIds)) {
-      setSAssignedStudents(data.assignedStudentIds.join("\n"));
+      setSelectedStudentIds(data.assignedStudentIds);
     }
     setSettingsMsg("Settings saved.");
     setTimeout(() => setSettingsMsg(""), 3000);
@@ -1014,18 +1024,94 @@ export default function TestDetailClient({
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                Assigned Student IDs
-              </label>
-              <textarea
-                rows={4}
-                value={sAssignedStudents}
-                onChange={(e) => setSAssignedStudents(e.target.value)}
-                placeholder={"PY001\nPY002\nPY003"}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono uppercase"
-              />
-              <p className="mt-1 text-xs text-slate-500">
-                One Student ID per line or comma-separated. Only assigned students can see and start this test.
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-sm font-medium text-slate-700">
+                  Assigned Students ({selectedStudentIds.length} selected)
+                </label>
+                <div className="flex items-center gap-3 text-xs">
+                  {directoryStudents.length > 0 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedStudentIds(
+                            directoryStudents.map((s) => s.student_id)
+                          )
+                        }
+                        className="text-indigo-600 hover:underline cursor-pointer"
+                      >
+                        Select all
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedStudentIds([])}
+                        className="text-slate-500 hover:underline cursor-pointer"
+                      >
+                        Clear
+                      </button>
+                    </>
+                  )}
+                  <Link
+                    href="/admin/students"
+                    className="font-medium text-indigo-600 hover:underline"
+                  >
+                    Manage Directory →
+                  </Link>
+                </div>
+              </div>
+
+              {directoryStudents.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4 text-xs text-slate-600">
+                  No students in your directory yet.{" "}
+                  <Link
+                    href="/admin/students"
+                    className="font-semibold text-indigo-600 hover:underline"
+                  >
+                    Add students in the Student Directory
+                  </Link>{" "}
+                  first, then select them here.
+                </div>
+              ) : (
+                <div className="max-h-56 overflow-y-auto rounded-lg border border-slate-300 divide-y divide-slate-100">
+                  {directoryStudents.map((stu) => {
+                    const checked = selectedStudentIds.includes(stu.student_id);
+                    return (
+                      <label
+                        key={stu.id}
+                        className="flex items-center justify-between px-3.5 py-2.5 text-sm hover:bg-slate-50 cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setSelectedStudentIds((prev) => [
+                                  ...prev,
+                                  stu.student_id,
+                                ]);
+                              } else {
+                                setSelectedStudentIds((prev) =>
+                                  prev.filter((id) => id !== stu.student_id)
+                                );
+                              }
+                            }}
+                            className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+                          />
+                          <span className="font-medium text-slate-800">
+                            {stu.full_name}
+                          </span>
+                        </span>
+                        <span className="font-mono text-xs text-slate-500">
+                          {stu.student_id}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+              <p className="mt-1.5 text-xs text-slate-500">
+                Only selected students will see and be allowed to start this test.
               </p>
             </div>
 

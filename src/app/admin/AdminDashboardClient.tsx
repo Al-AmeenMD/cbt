@@ -19,7 +19,7 @@ import {
   KeyRound,
   UserCheck,
 } from "lucide-react";
-import type { QuizSummary } from "@/lib/types";
+import type { QuizSummary, StudentRecord } from "@/lib/types";
 
 function toSlug(value: string) {
   return value
@@ -33,6 +33,7 @@ function toSlug(value: string) {
 export default function AdminDashboardClient() {
   const router = useRouter();
   const [quizzes, setQuizzes] = useState<QuizSummary[]>([]);
+  const [directoryStudents, setDirectoryStudents] = useState<StudentRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -44,7 +45,7 @@ export default function AdminDashboardClient() {
   const [slugTouched, setSlugTouched] = useState(false);
   const [durationMinutes, setDurationMinutes] = useState(30);
   const [accessPassword, setAccessPassword] = useState("");
-  const [assignedStudentIds, setAssignedStudentIds] = useState("");
+  const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
   const [instructions, setInstructions] = useState(
     "Read each question carefully. Your answers are saved automatically. Do not close the browser until you submit."
   );
@@ -58,7 +59,10 @@ export default function AdminDashboardClient() {
 
   const loadQuizzes = useCallback(async () => {
     try {
-      const res = await fetch("/api/admin/quizzes", { cache: "no-store" });
+      const [res, stuRes] = await Promise.all([
+        fetch("/api/admin/quizzes", { cache: "no-store" }),
+        fetch("/api/admin/students", { cache: "no-store" }),
+      ]);
       if (res.status === 401) {
         router.refresh();
         return;
@@ -67,6 +71,10 @@ export default function AdminDashboardClient() {
       if (!res.ok) throw new Error(data.error || "Failed to load tests.");
       setError("");
       setQuizzes(data.quizzes ?? []);
+      if (stuRes.ok) {
+        const stuData = await stuRes.json();
+        setDirectoryStudents(stuData.students ?? []);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load tests.");
     } finally {
@@ -99,7 +107,7 @@ export default function AdminDashboardClient() {
           slug: slug || toSlug(title),
           duration_minutes: Number(durationMinutes),
           access_password: accessPassword,
-          assigned_student_ids: assignedStudentIds,
+          assigned_student_ids: selectedStudentIds,
           instructions,
           show_results: showResults,
           status: "closed",
@@ -117,7 +125,7 @@ export default function AdminDashboardClient() {
       setSlugTouched(false);
       setDurationMinutes(30);
       setAccessPassword("");
-      setAssignedStudentIds("");
+      setSelectedStudentIds([]);
       setShowResults(false);
       setCreating(false);
       router.push(`/admin/tests/${data.quiz.id}`);
@@ -186,6 +194,13 @@ export default function AdminDashboardClient() {
             </Link>
           </div>
           <div className="flex items-center gap-3">
+            <Link
+              href="/admin/students"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <Users className="h-4 w-4 text-indigo-600" />
+              Students ({directoryStudents.length})
+            </Link>
             <Link
               href="/"
               className="inline-flex items-center gap-1 text-sm text-slate-600 hover:text-indigo-600"
@@ -446,19 +461,84 @@ export default function AdminDashboardClient() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
-                  Assigned Student IDs
-                </label>
-                <textarea
-                  rows={3}
-                  value={assignedStudentIds}
-                  onChange={(e) => setAssignedStudentIds(e.target.value)}
-                  placeholder={"PY001\nPY002\nPY003"}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono uppercase focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-                />
-                <p className="mt-1 text-xs text-slate-500">
-                  Enter one Student ID per line (or comma-separated). Only these students will see and take this test.
-                </p>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-sm font-medium text-slate-700">
+                    Assigned Students ({selectedStudentIds.length} selected)
+                  </label>
+                  {directoryStudents.length > 0 && (
+                    <div className="flex items-center gap-2 text-xs">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedStudentIds(
+                            directoryStudents.map((s) => s.student_id)
+                          )
+                        }
+                        className="text-indigo-600 hover:underline cursor-pointer"
+                      >
+                        Select all
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedStudentIds([])}
+                        className="text-slate-500 hover:underline cursor-pointer"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {directoryStudents.length === 0 ? (
+                  <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3 text-xs text-slate-600">
+                    No students in your directory yet.{" "}
+                    <Link
+                      href="/admin/students"
+                      className="font-semibold text-indigo-600 hover:underline"
+                    >
+                      Add students in Student Directory
+                    </Link>{" "}
+                    or assign them later in Test Settings.
+                  </div>
+                ) : (
+                  <div className="max-h-40 overflow-y-auto rounded-lg border border-slate-300 divide-y divide-slate-100">
+                    {directoryStudents.map((stu) => {
+                      const checked = selectedStudentIds.includes(stu.student_id);
+                      return (
+                        <label
+                          key={stu.id}
+                          className="flex items-center justify-between px-3 py-2 text-xs hover:bg-slate-50 cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setSelectedStudentIds((prev) => [
+                                    ...prev,
+                                    stu.student_id,
+                                  ]);
+                                } else {
+                                  setSelectedStudentIds((prev) =>
+                                    prev.filter((id) => id !== stu.student_id)
+                                  );
+                                }
+                              }}
+                              className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+                            />
+                            <span className="font-medium text-slate-800">
+                              {stu.full_name}
+                            </span>
+                          </span>
+                          <span className="font-mono text-slate-500">
+                            {stu.student_id}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               <div>

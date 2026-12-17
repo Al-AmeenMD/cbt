@@ -187,6 +187,7 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
         const portalRaw = sessionStorage.getItem("cbt_portal_auth");
         if (portalRaw) {
           const portal = JSON.parse(portalRaw);
+          if (portal?.studentName) setStudentName(portal.studentName);
           if (portal?.studentId) setStudentId(portal.studentId);
           if (portal?.testPassword) setTestPassword(portal.testPassword);
         }
@@ -378,6 +379,17 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
               </div>
             )}
 
+            {studentName && studentId && (
+              <div className="mt-4 rounded-xl bg-indigo-50 border border-indigo-200 px-4 py-3 flex items-center justify-between gap-2 text-sm">
+                <span className="font-semibold text-indigo-950">
+                  {studentName}
+                </span>
+                <span className="font-mono text-xs font-semibold text-indigo-700 bg-white px-2 py-0.5 rounded border border-indigo-200">
+                  {studentId}
+                </span>
+              </div>
+            )}
+
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -390,12 +402,14 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
                   htmlFor="student-name"
                   className="block text-sm font-medium text-slate-700 mb-1"
                 >
-                  Full Name
+                  Full Name{" "}
+                  <span className="text-xs font-normal text-slate-400">
+                    (auto-filled if in student directory)
+                  </span>
                 </label>
                 <input
                   id="student-name"
                   type="text"
-                  required
                   value={studentName}
                   onChange={(e) => setStudentName(e.target.value)}
                   placeholder="e.g. Amina Bello"

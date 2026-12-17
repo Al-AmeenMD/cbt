@@ -2,6 +2,13 @@ export type QuizStatus = "open" | "closed";
 export type QuestionType = "mcq" | "code";
 export type AttemptStatus = "in_progress" | "submitted";
 
+export interface StudentRecord {
+  id: string;
+  student_id: string;
+  full_name: string;
+  created_at: string;
+}
+
 export interface Quiz {
   id: string;
   title: string;

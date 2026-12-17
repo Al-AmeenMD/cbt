@@ -75,10 +75,14 @@ export async function POST(request: Request) {
   }
 
   const matchedIds = matchedQuizzes.map((q) => q.id);
-  const { data: questions } = await supabase
-    .from("questions")
-    .select("quiz_id")
-    .in("quiz_id", matchedIds);
+  const [{ data: questions }, { data: studentProfile }] = await Promise.all([
+    supabase.from("questions").select("quiz_id").in("quiz_id", matchedIds),
+    supabase
+      .from("students")
+      .select("full_name")
+      .eq("student_id", studentId)
+      .maybeSingle(),
+  ]);
 
   const counts = new Map<string, number>();
   for (const q of questions ?? []) {
@@ -97,6 +101,7 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     studentId,
+    studentName: studentProfile?.full_name ?? null,
     quizzes: publicQuizzes,
   });
 }

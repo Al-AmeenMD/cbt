@@ -13,6 +13,7 @@ import {
   Loader2,
   ArrowLeft,
   Code2,
+  Flag,
 } from "lucide-react";
 import type { PublicQuestion } from "@/lib/types";
 
@@ -69,6 +70,7 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
   const [activeStudentId, setActiveStudentId] = useState("");
   const [questions, setQuestions] = useState<PublicQuestion[]>([]);
   const [answers, setAnswers] = useState<Record<string, SavedAnswerState>>({});
+  const [flaggedIds, setFlaggedIds] = useState<string[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [remainingMs, setRemainingMs] = useState<number | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
@@ -324,6 +326,36 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
       saveAnswerToServer(questionId, { codeAnswer: code });
     }
   }
+
+  function toggleFlag(questionId: string) {
+    setFlaggedIds((prev) => {
+      const next = prev.includes(questionId)
+        ? prev.filter((id) => id !== questionId)
+        : [...prev, questionId];
+      try {
+        sessionStorage.setItem(`${storageKey}_flags`, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }
+
+  // Restore flagged questions on mount
+  useEffect(() => {
+    const id = setTimeout(() => {
+      try {
+        const raw = sessionStorage.getItem(`${storageKey}_flags`);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) setFlaggedIds(parsed);
+        }
+      } catch {
+        // ignore
+      }
+    }, 0);
+    return () => clearTimeout(id);
+  }, [storageKey]);
 
   const answeredCount = questions.filter((q) => {
     const a = answers[q.id];
@@ -611,8 +643,15 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
             <span>
               Question {currentIdx + 1} of {questions.length}
             </span>
-            <span>
-              {answeredCount} / {questions.length} answered
+            <span className="flex items-center gap-3">
+              {flaggedIds.length > 0 && (
+                <span className="text-amber-700 font-medium">
+                  {flaggedIds.length} flagged
+                </span>
+              )}
+              <span>
+                {answeredCount} / {questions.length} answered
+              </span>
             </span>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -623,20 +662,27 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
                   ? Boolean(a?.selectedOptionId)
                   : Boolean(a?.codeAnswer && a.codeAnswer.trim().length > 0);
               const isCurrent = idx === currentIdx;
+              const isFlagged = flaggedIds.includes(q.id);
               return (
                 <button
                   key={q.id}
                   type="button"
                   onClick={() => setCurrentIdx(idx)}
-                  className={`h-8 w-8 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`relative h-8 w-8 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                     isCurrent
                       ? "bg-indigo-600 text-white ring-2 ring-indigo-600/30"
-                      : isAnswered
-                        ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
-                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      : isFlagged
+                        ? "bg-amber-100 text-amber-900 border border-amber-400"
+                        : isAnswered
+                          ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
+                          : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                   }`}
+                  title={isFlagged ? "Flagged for review" : undefined}
                 >
                   {idx + 1}
+                  {isFlagged && (
+                    <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-white" />
+                  )}
                 </button>
               );
             })}
@@ -650,9 +696,23 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
               <span className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
                 Question {currentIdx + 1}
               </span>
-              <span className="text-xs text-slate-500">
-                {currentQ.points} {currentQ.points === 1 ? "mark" : "marks"}
-              </span>
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => toggleFlag(currentQ.id)}
+                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium border transition-colors cursor-pointer ${
+                    flaggedIds.includes(currentQ.id)
+                      ? "border-amber-300 bg-amber-50 text-amber-800"
+                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  <Flag className="h-3.5 w-3.5" />
+                  {flaggedIds.includes(currentQ.id) ? "Flagged" : "Flag"}
+                </button>
+                <span className="text-xs text-slate-500">
+                  {currentQ.points} {currentQ.points === 1 ? "mark" : "marks"}
+                </span>
+              </div>
             </div>
 
             <p className="text-base sm:text-lg font-medium text-slate-900 whitespace-pre-wrap leading-relaxed">
@@ -788,6 +848,13 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
                   ? "question"
                   : "questions"}
                 .
+              </div>
+            )}
+            {flaggedIds.length > 0 && (
+              <div className="mt-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-800">
+                You have {flaggedIds.length} flagged{" "}
+                {flaggedIds.length === 1 ? "question" : "questions"} marked for
+                review.
               </div>
             )}
             <div className="mt-6 flex items-center justify-end gap-2">

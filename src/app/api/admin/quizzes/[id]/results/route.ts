@@ -24,7 +24,7 @@ export async function GET(_request: Request, context: RouteContext) {
   const [{ data: questions }, { data: attempts }] = await Promise.all([
     supabase
       .from("questions")
-      .select("id, type, prompt, points, sort_order")
+      .select("id, type, prompt, points, sort_order, options(id, text, is_correct, sort_order)")
       .eq("quiz_id", quizId)
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: true }),
@@ -64,19 +64,44 @@ export async function GET(_request: Request, context: RouteContext) {
     answersByAttempt.set(ans.attempt_id, list);
   }
 
-  const codeQuestions = (questions ?? []).filter((q) => q.type === "code");
-
-  const results = (attempts ?? []).map((attempt) => ({
-    ...attempt,
-    mcq_score: Number(attempt.mcq_score ?? 0),
-    manual_score: Number(attempt.manual_score ?? 0),
-    total_score: Number(attempt.total_score ?? 0),
-    max_score: Number(attempt.max_score ?? 0),
-    answers: answersByAttempt.get(attempt.id) ?? [],
+  const normalizedQuestions = (questions ?? []).map((q) => ({
+    id: q.id,
+    type: q.type as "mcq" | "code",
+    prompt: q.prompt,
+    points: Number(q.points) || 1,
+    options: [...(Array.isArray(q.options) ? q.options : [])].sort(
+      (a: { sort_order: number }, b: { sort_order: number }) =>
+        a.sort_order - b.sort_order
+    ),
   }));
+
+  const mcqQuestions = normalizedQuestions.filter((q) => q.type === "mcq");
+  const codeQuestions = normalizedQuestions.filter((q) => q.type === "code");
+
+  const results = (attempts ?? []).map((attempt) => {
+    const attemptAnswers = answersByAttempt.get(attempt.id) ?? [];
+    const answeredCount = attemptAnswers.filter(
+      (a) =>
+        Boolean(a.selected_option_id) ||
+        Boolean(a.code_answer && a.code_answer.trim().length > 0)
+    ).length;
+
+    return {
+      ...attempt,
+      mcq_score: Number(attempt.mcq_score ?? 0),
+      manual_score: Number(attempt.manual_score ?? 0),
+      total_score: Number(attempt.total_score ?? 0),
+      max_score: Number(attempt.max_score ?? 0),
+      answered_count: answeredCount,
+      answers: attemptAnswers,
+    };
+  });
 
   return NextResponse.json({
     quiz,
+    serverNow: new Date().toISOString(),
+    totalQuestions: normalizedQuestions.length,
+    mcqQuestions,
     codeQuestions,
     results,
   });

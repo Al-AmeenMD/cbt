@@ -27,6 +27,44 @@ export async function POST(request: Request) {
   const body = await request.json();
   const supabase = getSupabaseAdmin();
 
+  // Bulk insert/upsert mode: { students: [{ student_id, full_name }] }
+  if (Array.isArray(body?.students)) {
+    const deduped = new Map<string, { student_id: string; full_name: string }>();
+    for (const item of body.students) {
+      const studentId = normalizeStudentId(
+        typeof item?.student_id === "string" ? item.student_id : ""
+      );
+      const fullName =
+        typeof item?.full_name === "string" ? item.full_name.trim() : "";
+      if (studentId && fullName) {
+        deduped.set(studentId, { student_id: studentId, full_name: fullName });
+      }
+    }
+
+    const rows = [...deduped.values()];
+    if (rows.length === 0) {
+      return NextResponse.json(
+        { error: "No valid students provided (each row needs Student ID and Full Name)." },
+        { status: 400 }
+      );
+    }
+
+    const { data, error } = await supabase
+      .from("students")
+      .upsert(rows, { onConflict: "student_id" })
+      .select("*");
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    return NextResponse.json(
+      { importedCount: (data ?? []).length, students: data ?? [] },
+      { status: 201 }
+    );
+  }
+
+  // Single student mode
   const fullName =
     typeof body?.full_name === "string" ? body.full_name.trim() : "";
   const studentId = normalizeStudentId(

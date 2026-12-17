@@ -1,8 +1,10 @@
 import * as XLSX from "xlsx";
-import type { ExcelImportRow } from "./types";
+import type { ExcelImportRow, QuestionType } from "./types";
 
 export const SAMPLE_PYTHON_QUESTIONS = [
   {
+    type: "mcq",
+    points: 1,
     question: "What is the output of print(type([1, 2, 3])) in Python?",
     option_a: "<class 'tuple'>",
     option_b: "<class 'list'>",
@@ -11,6 +13,8 @@ export const SAMPLE_PYTHON_QUESTIONS = [
     correct: "B",
   },
   {
+    type: "mcq",
+    points: 1,
     question: "Which keyword is used to define a function in Python?",
     option_a: "func",
     option_b: "function",
@@ -19,6 +23,8 @@ export const SAMPLE_PYTHON_QUESTIONS = [
     correct: "C",
   },
   {
+    type: "mcq",
+    points: 1,
     question: "What does len('Python') return?",
     option_a: "5",
     option_b: "6",
@@ -27,7 +33,10 @@ export const SAMPLE_PYTHON_QUESTIONS = [
     correct: "B",
   },
   {
-    question: "Which operator is used for floor division (integer quotient) in Python?",
+    type: "mcq",
+    points: 1,
+    question:
+      "Which operator is used for floor division (integer quotient) in Python?",
     option_a: "/",
     option_b: "%",
     option_c: "//",
@@ -35,12 +44,25 @@ export const SAMPLE_PYTHON_QUESTIONS = [
     correct: "C",
   },
   {
+    type: "mcq",
+    points: 1,
     question: "What is the result of 2 ** 3 in Python?",
     option_a: "6",
     option_b: "8",
     option_c: "9",
     option_d: "5",
     correct: "B",
+  },
+  {
+    type: "code",
+    points: 2,
+    question:
+      "Write one line of Python to print the sum of all numbers from 1 to 10.",
+    option_a: "",
+    option_b: "",
+    option_c: "",
+    option_d: "",
+    correct: "",
   },
 ];
 
@@ -54,6 +76,8 @@ export function buildSampleTemplateBuffer(): Buffer {
       "option_c",
       "option_d",
       "correct",
+      "type",
+      "points",
     ],
   });
   ws["!cols"] = [
@@ -62,6 +86,8 @@ export function buildSampleTemplateBuffer(): Buffer {
     { wch: 24 },
     { wch: 24 },
     { wch: 24 },
+    { wch: 10 },
+    { wch: 10 },
     { wch: 10 },
   ];
   XLSX.utils.book_append_sheet(wb, ws, "Questions");
@@ -78,13 +104,20 @@ export function parseQuestionsExcel(arrayBuffer: ArrayBuffer): ExcelImportRow[] 
   });
 
   return rawRows.map((raw, idx) => {
-    // Normalize headers case-insensitively and trim spaces
     const normalized: Record<string, string> = {};
     for (const [k, v] of Object.entries(raw)) {
       normalized[k.trim().toLowerCase().replace(/\s+/g, "_")] = String(
         v ?? ""
       ).trim();
     }
+
+    const rawType = (normalized["type"] ?? "").toLowerCase();
+    const type: QuestionType = rawType === "code" ? "code" : "mcq";
+
+    const rawPoints = normalized["points"] ?? "";
+    const parsedPoints = rawPoints === "" ? 1 : Number(rawPoints);
+    const points =
+      Number.isInteger(parsedPoints) && parsedPoints > 0 ? parsedPoints : 1;
 
     const question = normalized["question"] ?? "";
     const option_a = normalized["option_a"] ?? "";
@@ -94,17 +127,28 @@ export function parseQuestionsExcel(arrayBuffer: ArrayBuffer): ExcelImportRow[] 
     const correct = (normalized["correct"] ?? "").toUpperCase();
 
     const errors: string[] = [];
+    if (rawType && rawType !== "mcq" && rawType !== "code") {
+      errors.push("type must be mcq or code");
+    }
+    if (rawPoints !== "" && (!Number.isInteger(parsedPoints) || parsedPoints <= 0)) {
+      errors.push("points must be a positive whole number");
+    }
     if (!question) errors.push("Missing question text");
-    if (!option_a) errors.push("Missing option_a");
-    if (!option_b) errors.push("Missing option_b");
-    if (!option_c) errors.push("Missing option_c");
-    if (!option_d) errors.push("Missing option_d");
-    if (!["A", "B", "C", "D"].includes(correct)) {
-      errors.push("correct must be A, B, C, or D");
+
+    if (type === "mcq") {
+      if (!option_a) errors.push("Missing option_a");
+      if (!option_b) errors.push("Missing option_b");
+      if (!option_c) errors.push("Missing option_c");
+      if (!option_d) errors.push("Missing option_d");
+      if (!["A", "B", "C", "D"].includes(correct)) {
+        errors.push("correct must be A, B, C, or D");
+      }
     }
 
     return {
-      rowNumber: idx + 2, // Excel row number (header is row 1)
+      rowNumber: idx + 2,
+      type,
+      points,
       question,
       option_a,
       option_b,
@@ -114,6 +158,70 @@ export function parseQuestionsExcel(arrayBuffer: ArrayBuffer): ExcelImportRow[] 
       errors,
     };
   });
+}
+
+export interface ParsedStudentImportRow {
+  student_id: string;
+  full_name: string;
+}
+
+export function parseStudentsExcel(
+  arrayBuffer: ArrayBuffer
+): ParsedStudentImportRow[] {
+  const workbook = XLSX.read(arrayBuffer, { type: "array" });
+  const firstSheetName = workbook.SheetNames[0];
+  if (!firstSheetName) return [];
+  const sheet = workbook.Sheets[firstSheetName];
+  const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
+    defval: "",
+  });
+
+  const rows: ParsedStudentImportRow[] = [];
+  for (const raw of rawRows) {
+    const normalized: Record<string, string> = {};
+    for (const [k, v] of Object.entries(raw)) {
+      normalized[k.trim().toLowerCase().replace(/\s+/g, "_")] = String(
+        v ?? ""
+      ).trim();
+    }
+    const studentId = (
+      normalized["student_id"] ||
+      normalized["id"] ||
+      normalized["id_number"] ||
+      ""
+    )
+      .trim()
+      .toUpperCase();
+    const fullName = (
+      normalized["full_name"] ||
+      normalized["name"] ||
+      normalized["student_name"] ||
+      ""
+    ).trim();
+
+    if (studentId && fullName) {
+      rows.push({ student_id: studentId, full_name: fullName });
+    }
+  }
+  return rows;
+}
+
+export function parseStudentsText(rawText: string): ParsedStudentImportRow[] {
+  const lines = rawText.split(/\r?\n/);
+  const rows: ParsedStudentImportRow[] = [];
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    // Support comma, tab, or semicolon separator: "PY001, Amina Bello"
+    const sepMatch = trimmed.match(/^([^,\t;]+)[,\t;]+(.+)$/);
+    if (!sepMatch) continue;
+    const studentId = sepMatch[1].trim().toUpperCase();
+    const fullName = sepMatch[2].trim();
+    if (studentId && fullName) {
+      rows.push({ student_id: studentId, full_name: fullName });
+    }
+  }
+  return rows;
 }
 
 export interface ResultsExportRow {
@@ -164,7 +272,8 @@ export function buildResultsExportBuffer(
           },
         ]
   );
-  const safeSheetName = quizTitle.replace(/[\\/?*[\]:]/g, "").slice(0, 31) || "Results";
+  const safeSheetName =
+    quizTitle.replace(/[\\/?*[\]:]/g, "").slice(0, 31) || "Results";
   XLSX.utils.book_append_sheet(wb, ws, safeSheetName);
   return Buffer.from(XLSX.write(wb, { type: "buffer", bookType: "xlsx" }));
 }

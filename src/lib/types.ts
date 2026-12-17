@@ -93,6 +93,8 @@ export interface Answer {
 
 export interface ExcelImportRow {
   rowNumber: number;
+  type: QuestionType;
+  points: number;
   question: string;
   option_a: string;
   option_b: string;

@@ -5,12 +5,14 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 type RouteContext = { params: Promise<{ id: string }> };
 
 interface ImportQuestionInput {
+  type?: string;
+  points?: number;
   question: string;
-  option_a: string;
-  option_b: string;
-  option_c: string;
-  option_d: string;
-  correct: string;
+  option_a?: string;
+  option_b?: string;
+  option_c?: string;
+  option_d?: string;
+  correct?: string;
 }
 
 export async function POST(request: Request, context: RouteContext) {
@@ -30,10 +32,22 @@ export async function POST(request: Request, context: RouteContext) {
     );
   }
 
-  // Server-side validation of every row
-  const validated: ImportQuestionInput[] = [];
+  const validated: {
+    type: "mcq" | "code";
+    points: number;
+    question: string;
+    option_a: string;
+    option_b: string;
+    option_c: string;
+    option_d: string;
+    correct: string;
+  }[] = [];
+
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
+    const type =
+      String(r?.type ?? "mcq").trim().toLowerCase() === "code" ? "code" : "mcq";
+    const points = Number(r?.points ?? 1);
     const question = String(r?.question ?? "").trim();
     const option_a = String(r?.option_a ?? "").trim();
     const option_b = String(r?.option_b ?? "").trim();
@@ -41,21 +55,30 @@ export async function POST(request: Request, context: RouteContext) {
     const option_d = String(r?.option_d ?? "").trim();
     const correct = String(r?.correct ?? "").trim().toUpperCase();
 
+    if (!question || !Number.isInteger(points) || points <= 0) {
+      return NextResponse.json(
+        { error: `Invalid question or points at row ${i + 1}.` },
+        { status: 400 }
+      );
+    }
+
     if (
-      !question ||
-      !option_a ||
-      !option_b ||
-      !option_c ||
-      !option_d ||
-      !["A", "B", "C", "D"].includes(correct)
+      type === "mcq" &&
+      (!option_a ||
+        !option_b ||
+        !option_c ||
+        !option_d ||
+        !["A", "B", "C", "D"].includes(correct))
     ) {
       return NextResponse.json(
-        { error: `Invalid data at row ${i + 1}. Fix all errors before importing.` },
+        { error: `Invalid MCQ data at row ${i + 1}. Fix all errors before importing.` },
         { status: 400 }
       );
     }
 
     validated.push({
+      type,
+      points,
       question,
       option_a,
       option_b,
@@ -86,9 +109,9 @@ export async function POST(request: Request, context: RouteContext) {
 
   const questionInserts = validated.map((r, idx) => ({
     quiz_id: quizId,
-    type: "mcq",
+    type: r.type,
     prompt: r.question,
-    points: 1,
+    points: r.points,
     sort_order: startOrder + idx,
   }));
 
@@ -115,6 +138,7 @@ export async function POST(request: Request, context: RouteContext) {
   for (let i = 0; i < insertedQuestions.length; i++) {
     const q = insertedQuestions[i];
     const row = validated[i];
+    if (row.type !== "mcq") continue;
     const letters = [
       { key: "A", text: row.option_a },
       { key: "B", text: row.option_b },
@@ -131,9 +155,11 @@ export async function POST(request: Request, context: RouteContext) {
     });
   }
 
-  const { error: optErr } = await supabase.from("options").insert(optionInserts);
-  if (optErr) {
-    return NextResponse.json({ error: optErr.message }, { status: 500 });
+  if (optionInserts.length > 0) {
+    const { error: optErr } = await supabase.from("options").insert(optionInserts);
+    if (optErr) {
+      return NextResponse.json({ error: optErr.message }, { status: 500 });
+    }
   }
 
   return NextResponse.json(

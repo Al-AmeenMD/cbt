@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -10,8 +10,14 @@ import {
   Check,
   X,
   Users,
+  Upload,
 } from "lucide-react";
 import type { StudentRecord } from "@/lib/types";
+import {
+  parseStudentsExcel,
+  parseStudentsText,
+  type ParsedStudentImportRow,
+} from "@/lib/excel";
 
 export default function StudentsDirectoryClient() {
   const [students, setStudents] = useState<StudentRecord[]>([]);
@@ -23,6 +29,13 @@ export default function StudentsDirectoryClient() {
   const [studentId, setStudentId] = useState("");
   const [adding, setAdding] = useState(false);
   const [formError, setFormError] = useState("");
+
+  // Bulk add state
+  const bulkFileRef = useRef<HTMLInputElement | null>(null);
+  const [bulkText, setBulkText] = useState("");
+  const [bulkPreview, setBulkPreview] = useState<ParsedStudentImportRow[]>([]);
+  const [bulkSaving, setBulkSaving] = useState(false);
+  const [bulkMsg, setBulkMsg] = useState("");
 
   // Inline edit state
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -74,6 +87,60 @@ export default function StudentsDirectoryClient() {
     } catch {
       setFormError("Network error.");
       setAdding(false);
+    }
+  }
+
+  function handleBulkTextChange(val: string) {
+    setBulkText(val);
+    setBulkMsg("");
+    setBulkPreview(parseStudentsText(val));
+  }
+
+  async function handleBulkExcelUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    setBulkMsg("");
+    if (!file) return;
+    try {
+      const buf = await file.arrayBuffer();
+      const rows = parseStudentsExcel(buf);
+      if (rows.length === 0) {
+        setBulkMsg(
+          "Error: No valid rows found. Use columns student_id and full_name."
+        );
+        setBulkPreview([]);
+      } else {
+        setBulkPreview(rows);
+        setBulkText(rows.map((r) => `${r.student_id}, ${r.full_name}`).join("\n"));
+      }
+    } catch {
+      setBulkMsg("Error: Could not read Excel file.");
+    }
+  }
+
+  async function handleBulkSave() {
+    if (bulkPreview.length === 0) return;
+    setBulkSaving(true);
+    setBulkMsg("");
+    try {
+      const res = await fetch("/api/admin/students", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ students: bulkPreview }),
+      });
+      const data = await res.json();
+      setBulkSaving(false);
+      if (!res.ok) {
+        setBulkMsg(`Error: ${data.error || "Bulk import failed."}`);
+        return;
+      }
+      setBulkText("");
+      setBulkPreview([]);
+      if (bulkFileRef.current) bulkFileRef.current.value = "";
+      setBulkMsg(`Saved ${data.importedCount} students to the directory.`);
+      await loadStudents();
+    } catch {
+      setBulkSaving(false);
+      setBulkMsg("Error: Network error.");
     }
   }
 
@@ -191,6 +258,75 @@ export default function StudentsDirectoryClient() {
           {formError && (
             <p className="mt-3 text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
               {formError}
+            </p>
+          )}
+        </div>
+
+        {/* Bulk Add Students Card */}
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">
+                Bulk Add Students (Paste or Excel)
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Paste one student per line as{" "}
+                <code className="font-mono bg-slate-100 px-1 rounded">
+                  ID, Full Name
+                </code>{" "}
+                or upload an <code className="font-mono bg-slate-100 px-1 rounded">.xlsx</code>{" "}
+                with <code className="font-mono bg-slate-100 px-1 rounded">student_id</code> &{" "}
+                <code className="font-mono bg-slate-100 px-1 rounded">full_name</code> columns.
+              </p>
+            </div>
+            <label className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer">
+              <Upload className="h-3.5 w-3.5" />
+              Upload .xlsx
+              <input
+                ref={bulkFileRef}
+                type="file"
+                accept=".xlsx,.xls"
+                onChange={handleBulkExcelUpload}
+                className="hidden"
+              />
+            </label>
+          </div>
+
+          <textarea
+            rows={4}
+            value={bulkText}
+            onChange={(e) => handleBulkTextChange(e.target.value)}
+            placeholder={"PY2026-01, Amina Bello\nPY2026-02, Chinedu Okafor\nPY2026-03, Zainab Musa"}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+          />
+
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs text-slate-500">
+              {bulkPreview.length > 0
+                ? `${bulkPreview.length} valid ${bulkPreview.length === 1 ? "student" : "students"} ready to import`
+                : "Existing IDs will have their names updated automatically."}
+            </span>
+            <button
+              type="button"
+              disabled={bulkPreview.length === 0 || bulkSaving}
+              onClick={handleBulkSave}
+              className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+            >
+              {bulkSaving
+                ? "Importing..."
+                : `Import ${bulkPreview.length || ""} Students`}
+            </button>
+          </div>
+
+          {bulkMsg && (
+            <p
+              className={`mt-3 text-xs rounded-lg px-3 py-2 ${
+                bulkMsg.startsWith("Error:")
+                  ? "bg-red-50 text-red-700 border border-red-200"
+                  : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+              }`}
+            >
+              {bulkMsg}
             </p>
           )}
         </div>

@@ -17,6 +17,12 @@ import {
   ListChecks,
   AlertCircle,
   CheckCircle2,
+  RotateCcw,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  XCircle,
+  RefreshCw,
 } from "lucide-react";
 import type {
   Quiz,
@@ -31,6 +37,19 @@ interface CodeQuestionMeta {
   id: string;
   prompt: string;
   points: number;
+}
+
+interface McqOptionMeta {
+  id: string;
+  text: string;
+  is_correct: boolean;
+}
+
+interface McqQuestionMeta {
+  id: string;
+  prompt: string;
+  points: number;
+  options: McqOptionMeta[];
 }
 
 interface ResultAnswer {
@@ -53,6 +72,7 @@ interface ResultAttempt {
   manual_score: number;
   total_score: number;
   max_score: number;
+  answered_count: number;
   answers: ResultAnswer[];
 }
 
@@ -114,7 +134,14 @@ export default function TestDetailClient({
 
   // Results state
   const [results, setResults] = useState<ResultAttempt[]>([]);
+  const [mcqQuestions, setMcqQuestions] = useState<McqQuestionMeta[]>([]);
   const [codeQuestions, setCodeQuestions] = useState<CodeQuestionMeta[]>([]);
+  const [totalQuestions, setTotalQuestions] = useState(0);
+  const [resultsServerNow, setResultsServerNow] = useState<string>("");
+  const [autoRefresh, setAutoRefresh] = useState(false);
+  const [expandedAttemptIds, setExpandedAttemptIds] = useState<string[]>([]);
+  const [resetTarget, setResetTarget] = useState<ResultAttempt | null>(null);
+  const [resetting, setResetting] = useState(false);
   const [loadingResults, setLoadingResults] = useState(false);
   const [markDrafts, setMarkDrafts] = useState<Record<string, string>>({});
   const [savingMarksId, setSavingMarksId] = useState<string | null>(null);
@@ -160,7 +187,10 @@ export default function TestDetailClient({
       const data = await res.json();
       if (res.ok) {
         setResults(data.results ?? []);
+        setMcqQuestions(data.mcqQuestions ?? []);
         setCodeQuestions(data.codeQuestions ?? []);
+        setTotalQuestions(Number(data.totalQuestions ?? 0));
+        setResultsServerNow(data.serverNow ?? new Date().toISOString());
         const drafts: Record<string, string> = {};
         for (const att of (data.results ?? []) as ResultAttempt[]) {
           for (const ans of att.answers) {
@@ -191,6 +221,49 @@ export default function TestDetailClient({
       return () => clearTimeout(id);
     }
   }, [tab, loadResults]);
+
+  useEffect(() => {
+    if (tab !== "results" || !autoRefresh) return;
+    const interval = setInterval(() => {
+      void loadResults();
+    }, 10_000);
+    return () => clearInterval(interval);
+  }, [tab, autoRefresh, loadResults]);
+
+  async function handleConfirmResetAttempt() {
+    if (!resetTarget) return;
+    setResetting(true);
+    const res = await fetch(`/api/admin/attempts/${resetTarget.id}`, {
+      method: "DELETE",
+    });
+    setResetting(false);
+    if (res.ok) {
+      setResults((prev) => prev.filter((r) => r.id !== resetTarget.id));
+      setResetTarget(null);
+    } else {
+      const data = await res.json();
+      alert(data.error || "Failed to reset attempt.");
+    }
+  }
+
+  function toggleBreakdown(attemptId: string) {
+    setExpandedAttemptIds((prev) =>
+      prev.includes(attemptId)
+        ? prev.filter((id) => id !== attemptId)
+        : [...prev, attemptId]
+    );
+  }
+
+  function formatRemainingForAttempt(startedAt: string, durationMin: number) {
+    if (!resultsServerNow) return "--";
+    const nowMs = new Date(resultsServerNow).getTime();
+    const endMs = new Date(startedAt).getTime() + durationMin * 60_000;
+    const leftSec = Math.max(0, Math.floor((endMs - nowMs) / 1000));
+    if (leftSec === 0) return "Time expired";
+    const mins = Math.floor(leftSec / 60);
+    const secs = leftSec % 60;
+    return `${mins}m ${String(secs).padStart(2, "0")}s left`;
+  }
 
   async function handleToggleOpen() {
     if (!quiz) return;
@@ -530,15 +603,18 @@ export default function TestDetailClient({
                   <FileSpreadsheet className="h-5 w-5 text-emerald-600 mt-0.5 shrink-0" />
                   <div>
                     <h2 className="font-semibold text-slate-900 text-sm">
-                      Bulk Import MCQ Questions from Excel (.xlsx)
+                      Bulk Import Questions from Excel (.xlsx)
                     </h2>
                     <p className="text-xs text-slate-500 mt-0.5">
                       Columns:{" "}
                       <code className="font-mono bg-slate-100 px-1 rounded">
-                        question, option_a, option_b, option_c, option_d,
-                        correct
+                        question, option_a, option_b, option_c, option_d, correct
                       </code>{" "}
-                      (A, B, C or D).
+                      plus optional{" "}
+                      <code className="font-mono bg-slate-100 px-1 rounded">
+                        type (mcq/code), points
+                      </code>
+                      .
                     </p>
                   </div>
                 </div>
@@ -623,6 +699,7 @@ export default function TestDetailClient({
                       <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
                         <tr>
                           <th className="px-3 py-2">Row</th>
+                          <th className="px-3 py-2">Type / Pts</th>
                           <th className="px-3 py-2">Question</th>
                           <th className="px-3 py-2">A / B / C / D</th>
                           <th className="px-3 py-2">Correct</th>
@@ -640,6 +717,17 @@ export default function TestDetailClient({
                             <td className="px-3 py-2 font-mono">
                               {row.rowNumber}
                             </td>
+                            <td className="px-3 py-2 font-mono">
+                              <span
+                                className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${
+                                  row.type === "code"
+                                    ? "bg-purple-50 text-purple-700"
+                                    : "bg-indigo-50 text-indigo-700"
+                                }`}
+                              >
+                                {row.type.toUpperCase()} · {row.points}pt
+                              </span>
+                            </td>
                             <td className="px-3 py-2 max-w-xs truncate">
                               {row.question || (
                                 <span className="text-red-500 italic">
@@ -648,17 +736,25 @@ export default function TestDetailClient({
                               )}
                             </td>
                             <td className="px-3 py-2 text-slate-600">
-                              <span className="font-semibold">A:</span>{" "}
-                              {row.option_a} |{" "}
-                              <span className="font-semibold">B:</span>{" "}
-                              {row.option_b} |{" "}
-                              <span className="font-semibold">C:</span>{" "}
-                              {row.option_c} |{" "}
-                              <span className="font-semibold">D:</span>{" "}
-                              {row.option_d}
+                              {row.type === "code" ? (
+                                <span className="italic text-slate-400">
+                                  Manual code response
+                                </span>
+                              ) : (
+                                <>
+                                  <span className="font-semibold">A:</span>{" "}
+                                  {row.option_a} |{" "}
+                                  <span className="font-semibold">B:</span>{" "}
+                                  {row.option_b} |{" "}
+                                  <span className="font-semibold">C:</span>{" "}
+                                  {row.option_c} |{" "}
+                                  <span className="font-semibold">D:</span>{" "}
+                                  {row.option_d}
+                                </>
+                              )}
                             </td>
                             <td className="px-3 py-2 font-mono font-bold">
-                              {row.correct || "-"}
+                              {row.type === "code" ? "—" : row.correct || "-"}
                             </td>
                             <td className="px-3 py-2">
                               {row.errors.length > 0 ? (
@@ -791,11 +887,21 @@ export default function TestDetailClient({
                   any code questions below.
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={autoRefresh}
+                    onChange={(e) => setAutoRefresh(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600"
+                  />
+                  Live (10s)
+                </label>
                 <button
                   onClick={loadResults}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
                 >
+                  <RefreshCw className="h-3.5 w-3.5" />
                   Refresh
                 </button>
                 <a
@@ -848,22 +954,40 @@ export default function TestDetailClient({
                                 : "In Progress"}
                             </span>
                           </div>
-                          <p className="text-xs text-slate-500 mt-1">
-                            Started:{" "}
-                            {new Date(attempt.started_at).toLocaleString()}
-                            {attempt.submitted_at && (
-                              <>
-                                {" "}
+                          <p className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span>
+                              Started:{" "}
+                              {new Date(attempt.started_at).toLocaleString()}
+                            </span>
+                            {attempt.submitted_at ? (
+                              <span>
                                 &middot; Submitted:{" "}
                                 {new Date(
                                   attempt.submitted_at
                                 ).toLocaleString()}
+                              </span>
+                            ) : (
+                              <>
+                                <span>
+                                  &middot;{" "}
+                                  <span className="font-semibold text-slate-700">
+                                    {attempt.answered_count}/{totalQuestions}{" "}
+                                    answered
+                                  </span>
+                                </span>
+                                <span className="inline-flex items-center gap-1 font-mono text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded">
+                                  <Clock className="h-3 w-3" />
+                                  {formatRemainingForAttempt(
+                                    attempt.started_at,
+                                    quiz.duration_minutes
+                                  )}
+                                </span>
                               </>
                             )}
                           </p>
                         </div>
 
-                        <div className="flex items-center gap-4 text-right">
+                        <div className="flex flex-wrap items-center gap-4 text-right">
                           <div>
                             <div className="text-xs text-slate-500">MCQ</div>
                             <div className="font-semibold text-slate-800">
@@ -884,8 +1008,107 @@ export default function TestDetailClient({
                               {attempt.total_score} / {attempt.max_score}
                             </div>
                           </div>
+                          <div className="flex items-center gap-1.5 pl-2 border-l border-slate-200">
+                            {mcqQuestions.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => toggleBreakdown(attempt.id)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                              >
+                                {expandedAttemptIds.includes(attempt.id) ? (
+                                  <>
+                                    <ChevronUp className="h-3.5 w-3.5" />
+                                    Hide MCQs
+                                  </>
+                                ) : (
+                                  <>
+                                    <ChevronDown className="h-3.5 w-3.5" />
+                                    Answers
+                                  </>
+                                )}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setResetTarget(attempt)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 cursor-pointer"
+                              title="Reset student's attempt"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" />
+                              Reset
+                            </button>
+                          </div>
                         </div>
                       </div>
+
+                      {/* Expandable MCQ Answer Breakdown */}
+                      {expandedAttemptIds.includes(attempt.id) &&
+                        mcqQuestions.length > 0 && (
+                          <div className="mt-4 pt-4 border-t border-slate-100 space-y-2">
+                            <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                              MCQ Answer Breakdown
+                            </div>
+                            {mcqQuestions.map((mq, idx) => {
+                              const ans = ansByQ.get(mq.id);
+                              const picked = mq.options.find(
+                                (o) => o.id === ans?.selected_option_id
+                              );
+                              const correct = mq.options.find(
+                                (o) => o.is_correct
+                              );
+                              const isRight = Boolean(picked?.is_correct);
+                              return (
+                                <div
+                                  key={mq.id}
+                                  className={`rounded-lg border p-3 text-xs ${
+                                    !picked
+                                      ? "border-slate-200 bg-slate-50"
+                                      : isRight
+                                        ? "border-emerald-200 bg-emerald-50/50"
+                                        : "border-red-200 bg-red-50/50"
+                                  }`}
+                                >
+                                  <div className="flex items-start justify-between gap-2">
+                                    <p className="font-medium text-slate-900">
+                                      Q{idx + 1}. {mq.prompt}
+                                    </p>
+                                    {!picked ? (
+                                      <span className="text-slate-500 shrink-0">
+                                        Unanswered
+                                      </span>
+                                    ) : isRight ? (
+                                      <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold shrink-0">
+                                        <CheckCircle2 className="h-3.5 w-3.5" />
+                                        Correct (+{mq.points})
+                                      </span>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1 text-red-700 font-semibold shrink-0">
+                                        <XCircle className="h-3.5 w-3.5" />
+                                        Wrong (0)
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-slate-600">
+                                    <span>
+                                      Picked:{" "}
+                                      <span className="font-semibold text-slate-800">
+                                        {picked ? picked.text : "—"}
+                                      </span>
+                                    </span>
+                                    {!isRight && correct && (
+                                      <span>
+                                        Correct:{" "}
+                                        <span className="font-semibold text-emerald-700">
+                                          {correct.text}
+                                        </span>
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
 
                       {codeQuestions.length > 0 && (
                         <div className="mt-4 pt-4 border-t border-slate-100 space-y-3">
@@ -1174,6 +1397,43 @@ export default function TestDetailClient({
           </form>
         )}
       </main>
+
+      {/* Reset Attempt Confirmation Modal */}
+      {resetTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+            <h2 className="text-lg font-bold text-slate-900">
+              Reset Student Attempt?
+            </h2>
+            <p className="mt-2 text-sm text-slate-600">
+              Are you sure you want to reset the attempt for{" "}
+              <span className="font-semibold text-slate-900">
+                {resetTarget.student_name}
+              </span>{" "}
+              (<span className="font-mono">{resetTarget.student_id}</span>)?
+              This permanently deletes their current answers and score so they
+              can start fresh.
+            </p>
+            <div className="mt-6 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setResetTarget(null)}
+                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={resetting}
+                onClick={handleConfirmResetAttempt}
+                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50 cursor-pointer"
+              >
+                {resetting ? "Resetting..." : "Yes, Reset Attempt"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Add / Edit Question Modal */}
       {showQForm && (

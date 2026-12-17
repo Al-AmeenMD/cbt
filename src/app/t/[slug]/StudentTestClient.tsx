@@ -13,8 +13,10 @@ import {
   Loader2,
   ArrowLeft,
   Flag,
+  XCircle,
 } from "lucide-react";
-import type { PublicQuestion } from "@/lib/types";
+import type { PublicQuestion, StudentReviewItem } from "@/lib/types";
+import FormattedPrompt from "@/components/FormattedPrompt";
 
 interface QuizMeta {
   id: string;
@@ -22,7 +24,9 @@ interface QuizMeta {
   slug: string;
   instructions: string;
   duration_minutes: number;
-  status: "open" | "closed";
+  status: "open" | "closed" | "scheduled" | "expired";
+  opens_at?: string | null;
+  closes_at?: string | null;
   question_count: number;
 }
 
@@ -81,10 +85,13 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
   const [submittedAt, setSubmittedAt] = useState<string | null>(null);
   const [showResults, setShowResults] = useState(false);
   const [score, setScore] = useState<ScoreSummary | null>(null);
+  const [review, setReview] = useState<StudentReviewItem[] | null>(null);
 
+  const startedAtMsRef = useRef<number>(0);
   const deadlineMsRef = useRef<number>(0);
   const clockOffsetRef = useRef<number>(0);
   const autoSubmittedRef = useRef<boolean>(false);
+  const lastTabSwitchRef = useRef<number>(0);
   const codeDebounceRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
   const startOrResume = useCallback(
@@ -136,6 +143,7 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
           setSubmittedAt(data.submittedAt);
           setShowResults(Boolean(data.showResults));
           setScore(data.score ?? null);
+          setReview(Array.isArray(data.review) ? data.review : null);
           setPhase("submitted");
           setStarting(false);
           return;
@@ -143,6 +151,7 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
 
         const serverNowMs = new Date(data.serverNow).getTime();
         const startedAtMs = new Date(data.startedAt).getTime();
+        startedAtMsRef.current = startedAtMs;
         clockOffsetRef.current = serverNowMs - Date.now();
         deadlineMsRef.current =
           startedAtMs + Number(data.durationMinutes) * 60_000;
@@ -232,6 +241,7 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
         setSubmittedAt(data.submittedAt);
         setShowResults(Boolean(data.showResults));
         setScore(data.score ?? null);
+        setReview(Array.isArray(data.review) ? data.review : null);
         setPhase("submitted");
         setSubmitting(false);
       } catch {
@@ -261,6 +271,37 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
     return () => clearInterval(interval);
   }, [phase, submitAttempt]);
 
+  // Quietly record tab switches / window blur during active exam
+  useEffect(() => {
+    if (phase !== "active" || !attemptId || !activeStudentId) return;
+
+    const recordSwitch = () => {
+      const now = Date.now();
+      if (now - lastTabSwitchRef.current < 1500) return;
+      lastTabSwitchRef.current = now;
+      void fetch(`/api/student/attempts/${attemptId}/tab-switch`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ studentId: activeStudentId }),
+        keepalive: true,
+      }).catch(() => {});
+    };
+
+    const handleVisibility = () => {
+      if (document.hidden) recordSwitch();
+    };
+    const handleBlur = () => {
+      recordSwitch();
+    };
+
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("blur", handleBlur);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("blur", handleBlur);
+    };
+  }, [phase, attemptId, activeStudentId]);
+
   async function saveAnswerToServer(
     questionId: string,
     payload: { selectedOptionId?: string | null; codeAnswer?: string | null }
@@ -277,13 +318,20 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
           ...payload,
         }),
       });
+      const data = await res.json();
       if (!res.ok) {
-        const data = await res.json();
         setSaveState("error");
         if (data?.expired) {
           setExamError(data.error);
         }
         return;
+      }
+      if (
+        typeof data?.durationMinutes === "number" &&
+        startedAtMsRef.current > 0
+      ) {
+        deadlineMsRef.current =
+          startedAtMsRef.current + data.durationMinutes * 60_000;
       }
       setSaveState("saved");
     } catch {
@@ -386,7 +434,13 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
                     quiz.status === "open" ? "bg-[#1F6E4A]" : "bg-[#A39E93]"
                   }`}
                 />
-                {quiz.status === "open" ? "Open for Entry" : "Closed"}
+                {quiz.status === "open"
+                  ? "Open for Entry"
+                  : quiz.status === "scheduled"
+                    ? "Scheduled"
+                    : quiz.status === "expired"
+                      ? "Window Closed"
+                      : "Closed"}
               </span>
               <span className="font-mono">
                 {quiz.duration_minutes} min &middot; {quiz.question_count}{" "}
@@ -519,65 +573,142 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
   // 3. SUBMITTED SCREEN
   if (phase === "submitted") {
     return (
-      <div className="min-h-screen bg-[#F6F4EF] flex items-center justify-center px-4 py-10">
-        <div className="w-full max-w-md bg-white border border-[#E4DFD6] border-t-[3px] border-t-[#1F6E4A] p-8 text-center">
-          <CheckCircle2 className="h-10 w-10 text-[#1F6E4A] mx-auto" />
-          <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#1F6E4A]">
-            Submission Confirmed
-          </p>
-          <h1 className="mt-1 font-serif text-3xl font-medium text-[#161614]">
-            Test Submitted
-          </h1>
-          <p className="mt-2.5 text-sm text-[#5E5B55] leading-relaxed">
-            <span className="font-semibold text-[#161614]">
-              {activeStudentName}
-            </span>{" "}
-            (<span className="font-mono">{activeStudentId}</span>), your answers
-            for <span className="font-medium text-[#161614]">{quiz.title}</span>{" "}
-            have been recorded.
-          </p>
-
-          {submittedAt && (
-            <p className="mt-2 font-mono text-xs text-[#8C877E]">
-              {new Date(submittedAt).toLocaleString()}
+      <div className="min-h-screen bg-[#F6F4EF] py-10 px-4">
+        <div className="w-full max-w-xl mx-auto space-y-6">
+          <div className="bg-white border border-[#E4DFD6] border-t-[3px] border-t-[#1F6E4A] p-8 text-center">
+            <CheckCircle2 className="h-10 w-10 text-[#1F6E4A] mx-auto" />
+            <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#1F6E4A]">
+              Submission Confirmed
             </p>
-          )}
+            <h1 className="mt-1 font-serif text-3xl font-medium text-[#161614]">
+              Test Submitted
+            </h1>
+            <p className="mt-2.5 text-sm text-[#5E5B55] leading-relaxed">
+              <span className="font-semibold text-[#161614]">
+                {activeStudentName}
+              </span>{" "}
+              (<span className="font-mono">{activeStudentId}</span>), your
+              answers for{" "}
+              <span className="font-medium text-[#161614]">{quiz.title}</span>{" "}
+              have been recorded.
+            </p>
 
-          {showResults && score && (
-            <div className="mt-6 bg-[#FAF9F6] border border-[#E4DFD6] p-5">
-              <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5E5B55]">
-                Recorded Score
+            {submittedAt && (
+              <p className="mt-2 font-mono text-xs text-[#8C877E]">
+                {new Date(submittedAt).toLocaleString()}
+              </p>
+            )}
+
+            {showResults && score && (
+              <div className="mt-6 bg-[#FAF9F6] border border-[#E4DFD6] p-5">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5E5B55]">
+                  Recorded Score
+                </div>
+                <div className="mt-1 font-serif text-4xl font-semibold text-[#143D30] tabular-nums">
+                  {score.totalScore}{" "}
+                  <span className="text-xl text-[#8C877E] font-normal">
+                    / {score.maxScore}
+                  </span>
+                </div>
+                {score.hasCodeQuestions && (
+                  <p className="mt-2 text-xs text-[#5E5B55]">
+                    Includes {score.mcqScore} auto-marked MCQ points. Code
+                    questions are marked manually by your instructor.
+                  </p>
+                )}
               </div>
-              <div className="mt-1 font-serif text-4xl font-semibold text-[#143D30] tabular-nums">
-                {score.totalScore}{" "}
-                <span className="text-xl text-[#8C877E] font-normal">
-                  / {score.maxScore}
-                </span>
-              </div>
-              {score.hasCodeQuestions && (
-                <p className="mt-2 text-xs text-[#5E5B55]">
-                  Includes {score.mcqScore} auto-marked MCQ points. Code
-                  questions are marked manually by your instructor.
+            )}
+
+            <div className="mt-6">
+              <Link
+                href="/"
+                onClick={() => {
+                  try {
+                    sessionStorage.removeItem(storageKey);
+                  } catch {
+                    // ignore
+                  }
+                }}
+                className="inline-flex items-center justify-center border border-[#D8D2C7] px-5 py-2.5 text-sm font-semibold text-[#161614] hover:border-[#161614] transition-colors"
+              >
+                Return to ExamDesk
+              </Link>
+            </div>
+          </div>
+
+          {review && review.length > 0 && (
+            <div className="bg-white border border-[#E4DFD6] p-6 space-y-4">
+              <div className="pb-3 border-b border-[#EFECE6]">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#143D30]">
+                  Answer Review
                 </p>
-              )}
+              </div>
+              <div className="space-y-3">
+                {review.map((item, idx) => (
+                  <div
+                    key={item.questionId}
+                    className={`border p-4 text-sm ${
+                      item.type === "code"
+                        ? "border-[#E4DFD6] bg-[#FAF9F6]"
+                        : item.isCorrect
+                          ? "border-[#C6E4D2] bg-[#EBF5EF]/50"
+                          : "border-[#F4C2BA] bg-[#FEF0EE]/50"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="font-mono text-xs font-bold text-[#5E5B55]">
+                        Q{idx + 1}
+                      </span>
+                      {item.type === "code" ? (
+                        <span className="text-xs font-mono text-[#5E5B55]">
+                          Manual mark ({item.points} pts)
+                        </span>
+                      ) : item.isCorrect ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#1F6E4A]">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Correct (+{item.points})
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#B42318]">
+                          <XCircle className="h-3.5 w-3.5" />
+                          Incorrect (0)
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="mt-2 font-serif text-base text-[#161614]">
+                      <FormattedPrompt text={item.prompt} />
+                    </div>
+
+                    {item.type === "mcq" ? (
+                      <div className="mt-3 text-xs space-y-1 text-[#5E5B55]">
+                        <div>
+                          Your answer:{" "}
+                          <span className="font-semibold text-[#161614]">
+                            {item.selectedOptionText || "Unanswered"}
+                          </span>
+                        </div>
+                        {!item.isCorrect && item.correctOptionText && (
+                          <div>
+                            Correct answer:{" "}
+                            <span className="font-semibold text-[#1F6E4A]">
+                              {item.correctOptionText}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <pre className="mt-3 bg-[#141716] text-[#F2F4F3] p-3 text-xs font-mono overflow-x-auto whitespace-pre-wrap">
+                        {item.codeAnswer?.trim()
+                          ? item.codeAnswer
+                          : "(No answer submitted)"}
+                      </pre>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
           )}
-
-          <div className="mt-6">
-            <Link
-              href="/"
-              onClick={() => {
-                try {
-                  sessionStorage.removeItem(storageKey);
-                } catch {
-                  // ignore
-                }
-              }}
-              className="inline-flex items-center justify-center border border-[#D8D2C7] px-5 py-2.5 text-sm font-semibold text-[#161614] hover:border-[#161614] transition-colors"
-            >
-              Return to ExamDesk
-            </Link>
-          </div>
         </div>
       </div>
     );
@@ -676,9 +807,9 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
               </div>
             </div>
 
-            <p className="mt-5 font-serif text-lg sm:text-[22px] text-[#161614] whitespace-pre-wrap leading-relaxed">
-              {currentQ.prompt}
-            </p>
+            <div className="mt-5 font-serif text-lg sm:text-[22px] text-[#161614]">
+              <FormattedPrompt text={currentQ.prompt} />
+            </div>
 
             {currentQ.type === "mcq" ? (
               <div className="mt-6 space-y-2.5">

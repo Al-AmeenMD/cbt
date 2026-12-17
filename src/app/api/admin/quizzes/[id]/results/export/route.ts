@@ -81,6 +81,8 @@ export async function GET(_request: Request, context: RouteContext) {
       manualScore: Number(attempt.manual_score ?? 0),
       totalScore: Number(attempt.total_score ?? 0),
       maxScore: Number(attempt.max_score ?? 0),
+      tabSwitches: Number(attempt.tab_switches ?? 0),
+      extraMinutes: Number(attempt.extra_minutes ?? 0),
       startedAt: attempt.started_at
         ? new Date(attempt.started_at).toISOString()
         : "",

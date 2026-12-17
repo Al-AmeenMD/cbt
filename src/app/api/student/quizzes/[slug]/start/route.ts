@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { normalizeStudentId, shuffleArray } from "@/lib/shuffle";
-import type { PublicQuestion, ShuffledQuestionEntry } from "@/lib/types";
+import { getEffectiveQuizState } from "@/lib/schedule";
+import type {
+  PublicQuestion,
+  ShuffledQuestionEntry,
+  StudentReviewItem,
+} from "@/lib/types";
 
 type RouteContext = { params: Promise<{ slug: string }> };
 
@@ -32,7 +37,6 @@ export async function POST(request: Request, context: RouteContext) {
 
   const supabase = getSupabaseAdmin();
 
-  // Resolve official student name from directory if present
   const { data: directoryStudent } = await supabase
     .from("students")
     .select("full_name")
@@ -51,7 +55,7 @@ export async function POST(request: Request, context: RouteContext) {
   const { data: quiz, error: quizErr } = await supabase
     .from("quizzes")
     .select(
-      "id, title, slug, instructions, duration_minutes, status, show_results, access_password"
+      "id, title, slug, instructions, duration_minutes, status, opens_at, closes_at, show_results, show_review, access_password"
     )
     .eq("slug", slug)
     .single();
@@ -60,7 +64,6 @@ export async function POST(request: Request, context: RouteContext) {
     return NextResponse.json({ error: "Test not found." }, { status: 404 });
   }
 
-  // Verify test password on the server (never leaked to client)
   if ((quiz.access_password ?? "").trim() !== testPassword) {
     return NextResponse.json(
       { error: "Incorrect test password." },
@@ -68,7 +71,7 @@ export async function POST(request: Request, context: RouteContext) {
     );
   }
 
-  // Fetch questions and options WITHOUT is_correct — never send correct answers to browser
+  // Fetch questions and options WITHOUT is_correct for active exam flow
   const { data: rawQuestions, error: qErr } = await supabase
     .from("questions")
     .select("id, type, prompt, points, options(id, text)")
@@ -90,7 +93,6 @@ export async function POST(request: Request, context: RouteContext) {
     .maybeSingle();
 
   if (!attempt) {
-    // Verify student ID is assigned to this test
     const { data: assignment } = await supabase
       .from("quiz_students")
       .select("id")
@@ -105,7 +107,29 @@ export async function POST(request: Request, context: RouteContext) {
       );
     }
 
-    if (quiz.status !== "open") {
+    const effectiveState = getEffectiveQuizState({
+      status: quiz.status as "open" | "closed",
+      opens_at: quiz.opens_at,
+      closes_at: quiz.closes_at,
+    });
+
+    if (effectiveState === "scheduled") {
+      return NextResponse.json(
+        {
+          error: `This test is scheduled to open at ${new Date(
+            quiz.opens_at
+          ).toLocaleString()}.`,
+        },
+        { status: 403 }
+      );
+    }
+    if (effectiveState === "expired") {
+      return NextResponse.json(
+        { error: "This test window has closed." },
+        { status: 403 }
+      );
+    }
+    if (effectiveState !== "open") {
       return NextResponse.json(
         { error: "This test is currently closed and cannot be started." },
         { status: 403 }
@@ -153,7 +177,6 @@ export async function POST(request: Request, context: RouteContext) {
       .single();
 
     if (createErr) {
-      // Handle race condition where duplicate insert happened concurrently
       if (createErr.code === "23505") {
         const { data: existing } = await supabase
           .from("attempts")
@@ -177,8 +200,53 @@ export async function POST(request: Request, context: RouteContext) {
     );
   }
 
-  // If already submitted, return submitted summary immediately
+  // If already submitted, return submitted summary (+ optional review ONLY if show_review = true)
   if (attempt.status === "submitted") {
+    let review: StudentReviewItem[] | null = null;
+    if (quiz.show_review) {
+      const [{ data: fullQuestions }, { data: ansList }] = await Promise.all([
+        supabase
+          .from("questions")
+          .select("id, type, prompt, points, options(id, text, is_correct)")
+          .eq("quiz_id", quiz.id),
+        supabase
+          .from("answers")
+          .select("question_id, selected_option_id, code_answer, is_correct")
+          .eq("attempt_id", attempt.id),
+      ]);
+
+      const ansByQ = new Map(
+        (ansList ?? []).map((a) => [a.question_id, a])
+      );
+      const qById = new Map((fullQuestions ?? []).map((q) => [q.id, q]));
+      const storedOrder: ShuffledQuestionEntry[] = Array.isArray(
+        attempt.shuffled_order
+      )
+        ? attempt.shuffled_order
+        : [];
+
+      review = [];
+      for (const entry of storedOrder) {
+        const q = qById.get(entry.questionId);
+        if (!q) continue;
+        const ans = ansByQ.get(q.id);
+        const opts: { id: string; text: string; is_correct: boolean }[] =
+          Array.isArray(q.options) ? q.options : [];
+        const picked = opts.find((o) => o.id === ans?.selected_option_id);
+        const correct = opts.find((o) => o.is_correct);
+        review.push({
+          questionId: q.id,
+          type: q.type as "mcq" | "code",
+          prompt: q.prompt,
+          points: Number(q.points) || 1,
+          selectedOptionText: picked ? picked.text : null,
+          correctOptionText: correct ? correct.text : null,
+          isCorrect: q.type === "mcq" ? Boolean(picked?.is_correct) : null,
+          codeAnswer: ans?.code_answer ?? null,
+        });
+      }
+    }
+
     return NextResponse.json({
       status: "submitted",
       attemptId: attempt.id,
@@ -186,6 +254,7 @@ export async function POST(request: Request, context: RouteContext) {
       studentId: attempt.student_id,
       submittedAt: attempt.submitted_at,
       showResults: quiz.show_results,
+      showReview: Boolean(quiz.show_review),
       score: quiz.show_results
         ? {
             mcqScore: Number(attempt.mcq_score ?? 0),
@@ -195,6 +264,7 @@ export async function POST(request: Request, context: RouteContext) {
             hasCodeQuestions,
           }
         : null,
+      review,
     });
   }
 
@@ -231,7 +301,6 @@ export async function POST(request: Request, context: RouteContext) {
     });
   }
 
-  // Load any previously autosaved answers
   const { data: savedAnswers } = await supabase
     .from("answers")
     .select("question_id, selected_option_id, code_answer")
@@ -248,13 +317,17 @@ export async function POST(request: Request, context: RouteContext) {
     };
   }
 
+  const effectiveDurationMinutes =
+    Number(quiz.duration_minutes) + Number(attempt.extra_minutes ?? 0);
+
   return NextResponse.json({
     status: "in_progress",
     attemptId: attempt.id,
     studentName: attempt.student_name,
     studentId: attempt.student_id,
     startedAt: attempt.started_at,
-    durationMinutes: quiz.duration_minutes,
+    durationMinutes: effectiveDurationMinutes,
+    extraMinutes: Number(attempt.extra_minutes ?? 0),
     serverNow: new Date().toISOString(),
     questions: orderedQuestions,
     answers: answersMap,

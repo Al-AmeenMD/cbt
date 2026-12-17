@@ -1,15 +1,23 @@
 export const DEADLINE_GRACE_MS = 10_000; // 10 seconds grace period
 
-export function getDeadlineMs(startedAt: string, durationMinutes: number): number {
-  return new Date(startedAt).getTime() + durationMinutes * 60_000;
+export function getDeadlineMs(
+  startedAt: string,
+  durationMinutes: number,
+  extraMinutes: number = 0
+): number {
+  return (
+    new Date(startedAt).getTime() +
+    (durationMinutes + (Number(extraMinutes) || 0)) * 60_000
+  );
 }
 
 export function isPastDeadlineWithGrace(
   startedAt: string,
   durationMinutes: number,
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  extraMinutes: number = 0
 ): boolean {
-  const deadlineMs = getDeadlineMs(startedAt, durationMinutes);
+  const deadlineMs = getDeadlineMs(startedAt, durationMinutes, extraMinutes);
   return nowMs > deadlineMs + DEADLINE_GRACE_MS;
 }
 

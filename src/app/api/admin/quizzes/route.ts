@@ -73,6 +73,15 @@ export async function POST(request: Request) {
       : "";
   const assignedStudentIds = parseStudentIdList(body?.assigned_student_ids);
   const showResults = Boolean(body?.show_results);
+  const showReview = Boolean(body?.show_review);
+  const opensAt =
+    typeof body?.opens_at === "string" && body.opens_at.trim()
+      ? new Date(body.opens_at).toISOString()
+      : null;
+  const closesAt =
+    typeof body?.closes_at === "string" && body.closes_at.trim()
+      ? new Date(body.closes_at).toISOString()
+      : null;
   const status = body?.status === "open" ? "open" : "closed";
 
   if (!title) {
@@ -97,6 +106,13 @@ export async function POST(request: Request) {
     );
   }
 
+  if (opensAt && closesAt && new Date(closesAt) <= new Date(opensAt)) {
+    return NextResponse.json(
+      { error: "Close time must be after open time." },
+      { status: 400 }
+    );
+  }
+
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
     .from("quizzes")
@@ -107,6 +123,9 @@ export async function POST(request: Request) {
       duration_minutes: durationMinutes,
       status,
       show_results: showResults,
+      show_review: showReview,
+      opens_at: opensAt,
+      closes_at: closesAt,
       access_password: accessPassword,
     })
     .select("*")

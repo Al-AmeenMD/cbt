@@ -122,6 +122,35 @@ export async function PATCH(request: Request, context: RouteContext) {
     updates.show_results = body.show_results;
   }
 
+  if (typeof body.show_review === "boolean") {
+    updates.show_review = body.show_review;
+  }
+
+  if (body.opens_at !== undefined) {
+    updates.opens_at =
+      typeof body.opens_at === "string" && body.opens_at.trim()
+        ? new Date(body.opens_at).toISOString()
+        : null;
+  }
+
+  if (body.closes_at !== undefined) {
+    updates.closes_at =
+      typeof body.closes_at === "string" && body.closes_at.trim()
+        ? new Date(body.closes_at).toISOString()
+        : null;
+  }
+
+  if (
+    updates.opens_at &&
+    updates.closes_at &&
+    new Date(updates.closes_at as string) <= new Date(updates.opens_at as string)
+  ) {
+    return NextResponse.json(
+      { error: "Close time must be after open time." },
+      { status: 400 }
+    );
+  }
+
   const hasStudentUpdate = body.assigned_student_ids !== undefined;
 
   if (Object.keys(updates).length === 0 && !hasStudentUpdate) {

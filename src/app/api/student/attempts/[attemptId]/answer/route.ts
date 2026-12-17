@@ -26,7 +26,7 @@ export async function POST(request: Request, context: RouteContext) {
 
   const { data: attempt, error: attErr } = await supabase
     .from("attempts")
-    .select("id, quiz_id, student_id, started_at, status")
+    .select("id, quiz_id, student_id, started_at, status, extra_minutes")
     .eq("id", attemptId)
     .single();
 
@@ -51,7 +51,15 @@ export async function POST(request: Request, context: RouteContext) {
     return NextResponse.json({ error: "Test not found." }, { status: 404 });
   }
 
-  if (isPastDeadlineWithGrace(attempt.started_at, quiz.duration_minutes)) {
+  const extraMinutes = Number(attempt.extra_minutes ?? 0);
+  if (
+    isPastDeadlineWithGrace(
+      attempt.started_at,
+      quiz.duration_minutes,
+      Date.now(),
+      extraMinutes
+    )
+  ) {
     return NextResponse.json(
       {
         error: "Time is up. Answers can no longer be saved.",
@@ -115,5 +123,10 @@ export async function POST(request: Request, context: RouteContext) {
     return NextResponse.json({ error: upsertErr.message }, { status: 500 });
   }
 
-  return NextResponse.json({ saved: true, savedAt: new Date().toISOString() });
+  return NextResponse.json({
+    saved: true,
+    savedAt: new Date().toISOString(),
+    durationMinutes: Number(quiz.duration_minutes) + extraMinutes,
+    extraMinutes,
+  });
 }

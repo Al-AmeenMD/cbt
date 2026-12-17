@@ -2,8 +2,51 @@ import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { normalizeStudentId } from "@/lib/shuffle";
 import { computeAttemptScores, isPastDeadlineWithGrace } from "@/lib/grading";
+import type { ShuffledQuestionEntry, StudentReviewItem } from "@/lib/types";
 
 type RouteContext = { params: Promise<{ attemptId: string }> };
+
+function buildReviewItems(
+  shuffledOrder: ShuffledQuestionEntry[],
+  questions: {
+    id: string;
+    type: string;
+    prompt: string;
+    points: number;
+    options: { id: string; text: string; is_correct: boolean }[] | unknown;
+  }[],
+  answers: {
+    question_id: string;
+    selected_option_id: string | null;
+    code_answer: string | null;
+  }[]
+): StudentReviewItem[] {
+  const qById = new Map(questions.map((q) => [q.id, q]));
+  const ansByQ = new Map(answers.map((a) => [a.question_id, a]));
+  const review: StudentReviewItem[] = [];
+
+  for (const entry of shuffledOrder) {
+    const q = qById.get(entry.questionId);
+    if (!q) continue;
+    const ans = ansByQ.get(q.id);
+    const opts: { id: string; text: string; is_correct: boolean }[] =
+      Array.isArray(q.options) ? q.options : [];
+    const picked = opts.find((o) => o.id === ans?.selected_option_id);
+    const correct = opts.find((o) => o.is_correct);
+    review.push({
+      questionId: q.id,
+      type: q.type as "mcq" | "code",
+      prompt: q.prompt,
+      points: Number(q.points) || 1,
+      selectedOptionText: picked ? picked.text : null,
+      correctOptionText: correct ? correct.text : null,
+      isCorrect: q.type === "mcq" ? Boolean(picked?.is_correct) : null,
+      codeAnswer: ans?.code_answer ?? null,
+    });
+  }
+
+  return review;
+}
 
 export async function POST(request: Request, context: RouteContext) {
   const { attemptId } = await context.params;
@@ -31,7 +74,7 @@ export async function POST(request: Request, context: RouteContext) {
 
   const { data: quiz, error: quizErr } = await supabase
     .from("quizzes")
-    .select("id, duration_minutes, show_results")
+    .select("id, duration_minutes, show_results, show_review")
     .eq("id", attempt.quiz_id)
     .single();
 
@@ -41,7 +84,7 @@ export async function POST(request: Request, context: RouteContext) {
 
   const { data: questions, error: qErr } = await supabase
     .from("questions")
-    .select("id, type, points, options(id, is_correct)")
+    .select("id, type, prompt, points, options(id, text, is_correct)")
     .eq("quiz_id", quiz.id);
 
   if (qErr || !questions) {
@@ -52,6 +95,16 @@ export async function POST(request: Request, context: RouteContext) {
   }
 
   const hasCodeQuestions = questions.some((q) => q.type === "code");
+  const { data: answers } = await supabase
+    .from("answers")
+    .select("id, question_id, selected_option_id, code_answer, manual_score")
+    .eq("attempt_id", attemptId);
+
+  const storedOrder: ShuffledQuestionEntry[] = Array.isArray(
+    attempt.shuffled_order
+  )
+    ? attempt.shuffled_order
+    : [];
 
   // Idempotent return if already submitted
   if (attempt.status === "submitted") {
@@ -59,6 +112,7 @@ export async function POST(request: Request, context: RouteContext) {
       status: "submitted",
       submittedAt: attempt.submitted_at,
       showResults: quiz.show_results,
+      showReview: Boolean(quiz.show_review),
       score: quiz.show_results
         ? {
             mcqScore: Number(attempt.mcq_score ?? 0),
@@ -68,11 +122,22 @@ export async function POST(request: Request, context: RouteContext) {
             hasCodeQuestions,
           }
         : null,
+      review: quiz.show_review
+        ? buildReviewItems(storedOrder, questions, answers ?? [])
+        : null,
     });
   }
 
-  // Enforce server deadline + 10 second grace period
-  if (isPastDeadlineWithGrace(attempt.started_at, quiz.duration_minutes)) {
+  // Enforce server deadline + extra_minutes + 10 second grace period
+  const extraMinutes = Number(attempt.extra_minutes ?? 0);
+  if (
+    isPastDeadlineWithGrace(
+      attempt.started_at,
+      quiz.duration_minutes,
+      Date.now(),
+      extraMinutes
+    )
+  ) {
     return NextResponse.json(
       {
         error:
@@ -82,11 +147,6 @@ export async function POST(request: Request, context: RouteContext) {
       { status: 400 }
     );
   }
-
-  const { data: answers } = await supabase
-    .from("answers")
-    .select("id, question_id, selected_option_id, manual_score")
-    .eq("attempt_id", attemptId);
 
   const gradeableQuestions = questions.map((q) => {
     const opts = Array.isArray(q.options) ? q.options : [];
@@ -101,7 +161,6 @@ export async function POST(request: Request, context: RouteContext) {
 
   const scores = computeAttemptScores(gradeableQuestions, answers ?? []);
 
-  // Persist per-answer is_correct for MCQ answers
   for (const ans of answers ?? []) {
     const isCorrect = scores.perQuestionCorrect[ans.question_id];
     if (typeof isCorrect === "boolean") {
@@ -133,6 +192,7 @@ export async function POST(request: Request, context: RouteContext) {
     status: "submitted",
     submittedAt,
     showResults: quiz.show_results,
+    showReview: Boolean(quiz.show_review),
     score: quiz.show_results
       ? {
           mcqScore: scores.mcqScore,
@@ -141,6 +201,9 @@ export async function POST(request: Request, context: RouteContext) {
           maxScore: scores.maxScore,
           hasCodeQuestions,
         }
+      : null,
+    review: quiz.show_review
+      ? buildReviewItems(storedOrder, questions, answers ?? [])
       : null,
   });
 }

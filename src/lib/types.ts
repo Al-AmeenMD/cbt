@@ -17,6 +17,9 @@ export interface Quiz {
   duration_minutes: number;
   status: QuizStatus;
   show_results: boolean;
+  show_review: boolean;
+  opens_at: string | null;
+  closes_at: string | null;
   access_password: string;
   created_at: string;
   updated_at: string;
@@ -78,6 +81,19 @@ export interface Attempt {
   manual_score: number;
   total_score: number;
   max_score: number;
+  tab_switches: number;
+  extra_minutes: number;
+}
+
+export interface StudentReviewItem {
+  questionId: string;
+  type: QuestionType;
+  prompt: string;
+  points: number;
+  selectedOptionText: string | null;
+  correctOptionText: string | null;
+  isCorrect: boolean | null;
+  codeAnswer: string | null;
 }
 
 export interface Answer {

@@ -92,8 +92,44 @@ export async function GET(_request: Request, context: RouteContext) {
       manual_score: Number(attempt.manual_score ?? 0),
       total_score: Number(attempt.total_score ?? 0),
       max_score: Number(attempt.max_score ?? 0),
+      tab_switches: Number(attempt.tab_switches ?? 0),
+      extra_minutes: Number(attempt.extra_minutes ?? 0),
       answered_count: answeredCount,
       answers: attemptAnswers,
+    };
+  });
+
+  // Per-question MCQ accuracy analytics across submitted attempts
+  const submittedResults = results.filter((r) => r.status === "submitted");
+  const questionAnalytics = mcqQuestions.map((mq) => {
+    const correctOption = mq.options.find(
+      (o: { is_correct: boolean }) => o.is_correct
+    );
+    let correctCount = 0;
+    for (const att of submittedResults) {
+      const ans = att.answers.find(
+        (a: { question_id: string; selected_option_id: string | null }) =>
+          a.question_id === mq.id
+      );
+      if (
+        correctOption &&
+        ans?.selected_option_id &&
+        ans.selected_option_id === correctOption.id
+      ) {
+        correctCount++;
+      }
+    }
+    const totalSubmitted = submittedResults.length;
+    const accuracyPercent =
+      totalSubmitted > 0
+        ? Math.round((correctCount / totalSubmitted) * 100)
+        : 0;
+    return {
+      questionId: mq.id,
+      prompt: mq.prompt,
+      correctCount,
+      totalSubmitted,
+      accuracyPercent,
     };
   });
 
@@ -103,6 +139,7 @@ export async function GET(_request: Request, context: RouteContext) {
     totalQuestions: normalizedQuestions.length,
     mcqQuestions,
     codeQuestions,
+    questionAnalytics,
     results,
   });
 }

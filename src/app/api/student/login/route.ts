@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { normalizeStudentId } from "@/lib/shuffle";
+import { isQuizCurrentlyOpen } from "@/lib/schedule";
 
 export async function POST(request: Request) {
   const body = await request.json();
@@ -46,11 +47,11 @@ export async function POST(request: Request) {
     );
   }
 
-  // Filter to open quizzes whose access_password matches
+  // Filter to open quizzes whose access_password and schedule window match
   const { data: quizzes, error: quizErr } = await supabase
     .from("quizzes")
     .select(
-      "id, title, slug, instructions, duration_minutes, access_password, created_at"
+      "id, title, slug, instructions, duration_minutes, status, opens_at, closes_at, access_password, created_at"
     )
     .in("id", assignedQuizIds)
     .eq("status", "open")
@@ -60,8 +61,18 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: quizErr.message }, { status: 500 });
   }
 
+  const nowMs = Date.now();
   const matchedQuizzes = (quizzes ?? []).filter(
-    (q) => (q.access_password ?? "").trim() === password
+    (q) =>
+      (q.access_password ?? "").trim() === password &&
+      isQuizCurrentlyOpen(
+        {
+          status: q.status as "open" | "closed",
+          opens_at: q.opens_at,
+          closes_at: q.closes_at,
+        },
+        nowMs
+      )
   );
 
   if (matchedQuizzes.length === 0) {

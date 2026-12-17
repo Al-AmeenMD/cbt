@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getSupabaseAdmin } from "@/lib/supabase";
+import { getEffectiveQuizState } from "@/lib/schedule";
 import StudentTestClient from "./StudentTestClient";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +15,9 @@ export default async function StudentTestPage({
 
   const { data: quiz } = await supabase
     .from("quizzes")
-    .select("id, title, slug, instructions, duration_minutes, status")
+    .select(
+      "id, title, slug, instructions, duration_minutes, status, opens_at, closes_at"
+    )
     .eq("slug", slug)
     .maybeSingle();
 
@@ -46,6 +49,12 @@ export default async function StudentTestPage({
     .select("id", { count: "exact", head: true })
     .eq("quiz_id", quiz.id);
 
+  const effectiveStatus = getEffectiveQuizState({
+    status: quiz.status as "open" | "closed",
+    opens_at: quiz.opens_at,
+    closes_at: quiz.closes_at,
+  });
+
   return (
     <StudentTestClient
       quiz={{
@@ -54,7 +63,9 @@ export default async function StudentTestPage({
         slug: quiz.slug,
         instructions: quiz.instructions,
         duration_minutes: quiz.duration_minutes,
-        status: quiz.status as "open" | "closed",
+        status: effectiveStatus,
+        opens_at: quiz.opens_at ?? null,
+        closes_at: quiz.closes_at ?? null,
         question_count: count ?? 0,
       }}
     />

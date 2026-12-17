@@ -49,6 +49,9 @@ export default function AdminDashboardClient() {
     "Read each question carefully. Your answers are saved automatically. Do not close the browser until you submit."
   );
   const [showResults, setShowResults] = useState(false);
+  const [showReview, setShowReview] = useState(false);
+  const [opensAt, setOpensAt] = useState("");
+  const [closesAt, setClosesAt] = useState("");
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState("");
 
@@ -109,6 +112,9 @@ export default function AdminDashboardClient() {
           assigned_student_ids: selectedStudentIds,
           instructions,
           show_results: showResults,
+          show_review: showReview,
+          opens_at: opensAt ? new Date(opensAt).toISOString() : null,
+          closes_at: closesAt ? new Date(closesAt).toISOString() : null,
           status: "closed",
         }),
       });
@@ -126,6 +132,9 @@ export default function AdminDashboardClient() {
       setAccessPassword("");
       setSelectedStudentIds([]);
       setShowResults(false);
+      setShowReview(false);
+      setOpensAt("");
+      setClosesAt("");
       setCreating(false);
       router.push(`/admin/tests/${data.quiz.id}`);
     } catch {
@@ -600,15 +609,52 @@ export default function AdminDashboardClient() {
                 />
               </div>
 
-              <label className="flex items-center gap-2.5 text-sm text-[#161614] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={showResults}
-                  onChange={(e) => setShowResults(e.target.checked)}
-                  className="h-4 w-4 accent-[#143D30]"
-                />
-                Show score to students immediately after submission
-              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55] mb-1">
+                    Opens At (optional)
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={opensAt}
+                    onChange={(e) => setOpensAt(e.target.value)}
+                    className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-3 py-2 text-xs font-mono focus:bg-white focus:border-[#143D30] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55] mb-1">
+                    Closes At (optional)
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={closesAt}
+                    onChange={(e) => setClosesAt(e.target.value)}
+                    className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-3 py-2 text-xs font-mono focus:bg-white focus:border-[#143D30] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="flex items-center gap-2.5 text-sm text-[#161614] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={showResults}
+                    onChange={(e) => setShowResults(e.target.checked)}
+                    className="h-4 w-4 accent-[#143D30]"
+                  />
+                  Show score to students immediately after submission
+                </label>
+
+                <label className="flex items-center gap-2.5 text-sm text-[#161614] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={showReview}
+                    onChange={(e) => setShowReview(e.target.checked)}
+                    className="h-4 w-4 accent-[#143D30]"
+                  />
+                  Allow students to review their MCQ answers after submitting
+                </label>
+              </div>
 
               {createError && (
                 <p className="border-l-2 border-[#B42318] bg-[#FEF0EE] px-3 py-2 text-xs text-[#912018]">

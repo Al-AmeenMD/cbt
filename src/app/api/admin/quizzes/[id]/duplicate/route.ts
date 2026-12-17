@@ -43,6 +43,9 @@ export async function POST(_request: Request, context: RouteContext) {
       duration_minutes: sourceQuiz.duration_minutes,
       status: "closed",
       show_results: sourceQuiz.show_results,
+      show_review: Boolean(sourceQuiz.show_review),
+      opens_at: sourceQuiz.opens_at ?? null,
+      closes_at: sourceQuiz.closes_at ?? null,
       access_password: sourceQuiz.access_password || "",
     })
     .select("*")

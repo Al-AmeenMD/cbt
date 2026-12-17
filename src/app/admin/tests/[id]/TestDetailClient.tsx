@@ -30,6 +30,23 @@ import type {
   StudentRecord,
 } from "@/lib/types";
 import { parseQuestionsExcel } from "@/lib/excel";
+import FormattedPrompt from "@/components/FormattedPrompt";
+
+function toDateTimeLocalValue(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+interface QuestionAnalytic {
+  questionId: string;
+  prompt: string;
+  correctCount: number;
+  totalSubmitted: number;
+  accuracyPercent: number;
+}
 
 interface CodeQuestionMeta {
   id: string;
@@ -70,6 +87,8 @@ interface ResultAttempt {
   manual_score: number;
   total_score: number;
   max_score: number;
+  tab_switches: number;
+  extra_minutes: number;
   answered_count: number;
   answers: ResultAnswer[];
 }
@@ -108,6 +127,9 @@ export default function TestDetailClient({
   const [sInstructions, setSInstructions] = useState("");
   const [sStatus, setSStatus] = useState<"open" | "closed">("closed");
   const [sShowResults, setSShowResults] = useState(false);
+  const [sShowReview, setSShowReview] = useState(false);
+  const [sOpensAt, setSOpensAt] = useState("");
+  const [sClosesAt, setSClosesAt] = useState("");
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsMsg, setSettingsMsg] = useState("");
 
@@ -136,12 +158,16 @@ export default function TestDetailClient({
   const [results, setResults] = useState<ResultAttempt[]>([]);
   const [mcqQuestions, setMcqQuestions] = useState<McqQuestionMeta[]>([]);
   const [codeQuestions, setCodeQuestions] = useState<CodeQuestionMeta[]>([]);
+  const [questionAnalytics, setQuestionAnalytics] = useState<QuestionAnalytic[]>(
+    []
+  );
   const [totalQuestions, setTotalQuestions] = useState(0);
   const [resultsServerNow, setResultsServerNow] = useState<string>("");
   const [autoRefresh, setAutoRefresh] = useState(false);
   const [expandedAttemptIds, setExpandedAttemptIds] = useState<string[]>([]);
   const [resetTarget, setResetTarget] = useState<ResultAttempt | null>(null);
   const [resetting, setResetting] = useState(false);
+  const [grantingTimeId, setGrantingTimeId] = useState<string | null>(null);
   const [loadingResults, setLoadingResults] = useState(false);
   const [markDrafts, setMarkDrafts] = useState<Record<string, string>>({});
   const [savingMarksId, setSavingMarksId] = useState<string | null>(null);
@@ -168,6 +194,9 @@ export default function TestDetailClient({
       setSInstructions(data.quiz.instructions);
       setSStatus(data.quiz.status);
       setSShowResults(data.quiz.show_results);
+      setSShowReview(Boolean(data.quiz.show_review));
+      setSOpensAt(toDateTimeLocalValue(data.quiz.opens_at));
+      setSClosesAt(toDateTimeLocalValue(data.quiz.closes_at));
       if (stuRes.ok) {
         const stuData = await stuRes.json();
         setDirectoryStudents(stuData.students ?? []);
@@ -189,6 +218,7 @@ export default function TestDetailClient({
         setResults(data.results ?? []);
         setMcqQuestions(data.mcqQuestions ?? []);
         setCodeQuestions(data.codeQuestions ?? []);
+        setQuestionAnalytics(data.questionAnalytics ?? []);
         setTotalQuestions(Number(data.totalQuestions ?? 0));
         setResultsServerNow(data.serverNow ?? new Date().toISOString());
         const drafts: Record<string, string> = {};
@@ -254,10 +284,31 @@ export default function TestDetailClient({
     );
   }
 
-  function formatRemainingForAttempt(startedAt: string, durationMin: number) {
+  async function handleGrantExtraTime(attemptId: string, addMinutes = 5) {
+    setGrantingTimeId(attemptId);
+    const res = await fetch(`/api/admin/attempts/${attemptId}/extra-time`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ addMinutes }),
+    });
+    setGrantingTimeId(null);
+    if (res.ok) {
+      await loadResults();
+    } else {
+      const data = await res.json();
+      alert(data.error || "Could not grant extra time.");
+    }
+  }
+
+  function formatRemainingForAttempt(
+    startedAt: string,
+    durationMin: number,
+    extraMin: number = 0
+  ) {
     if (!resultsServerNow) return "--";
     const nowMs = new Date(resultsServerNow).getTime();
-    const endMs = new Date(startedAt).getTime() + durationMin * 60_000;
+    const endMs =
+      new Date(startedAt).getTime() + (durationMin + extraMin) * 60_000;
     const leftSec = Math.max(0, Math.floor((endMs - nowMs) / 1000));
     if (leftSec === 0) return "Time expired";
     const mins = Math.floor(leftSec / 60);
@@ -303,6 +354,9 @@ export default function TestDetailClient({
         instructions: sInstructions,
         status: sStatus,
         show_results: sShowResults,
+        show_review: sShowReview,
+        opens_at: sOpensAt ? new Date(sOpensAt).toISOString() : null,
+        closes_at: sClosesAt ? new Date(sClosesAt).toISOString() : null,
       }),
     });
     const data = await res.json();
@@ -784,9 +838,9 @@ export default function TestDetailClient({
                             {q.points} {q.points === 1 ? "pt" : "pts"}
                           </span>
                         </div>
-                        <p className="font-serif text-lg text-[#161614] whitespace-pre-wrap">
-                          {q.prompt}
-                        </p>
+                        <div className="font-serif text-lg text-[#161614]">
+                          <FormattedPrompt text={q.prompt} />
+                        </div>
 
                         {q.type === "mcq" && q.options && (
                           <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -878,6 +932,51 @@ export default function TestDetailClient({
               </div>
             </div>
 
+            {/* Per-Question MCQ Accuracy Analytics */}
+            {questionAnalytics.length > 0 &&
+              questionAnalytics[0].totalSubmitted > 0 && (
+                <div className="bg-white border border-[#E4DFD6] p-5">
+                  <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#EFECE6] mb-3.5">
+                    <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#143D30]">
+                      Question Accuracy ({questionAnalytics[0].totalSubmitted}{" "}
+                      submitted)
+                    </h3>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
+                    {questionAnalytics.map((qa, idx) => {
+                      const barColor =
+                        qa.accuracyPercent >= 70
+                          ? "bg-[#1F6E4A]"
+                          : qa.accuracyPercent >= 40
+                            ? "bg-[#C67A08]"
+                            : "bg-[#B42318]";
+                      return (
+                        <div key={qa.questionId} className="space-y-1">
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="truncate text-[#161614]">
+                              <span className="font-mono font-bold text-[#5E5B55] mr-1.5">
+                                Q{idx + 1}
+                              </span>
+                              {qa.prompt}
+                            </span>
+                            <span className="font-mono font-semibold text-[#161614] shrink-0">
+                              {qa.accuracyPercent}% ({qa.correctCount}/
+                              {qa.totalSubmitted})
+                            </span>
+                          </div>
+                          <div className="h-1.5 w-full bg-[#EFECE6] overflow-hidden">
+                            <div
+                              className={`h-full ${barColor}`}
+                              style={{ width: `${qa.accuracyPercent}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
             {loadingResults ? (
               <div className="bg-white border border-[#E4DFD6] p-10 text-center text-sm text-[#5E5B55]">
                 Loading results...
@@ -914,6 +1013,26 @@ export default function TestDetailClient({
                                 ? "Submitted"
                                 : "In Progress"}
                             </span>
+                            <span
+                              className={`font-mono text-[11px] px-2 py-0.5 border ${
+                                attempt.tab_switches >= 3
+                                  ? "bg-[#FEF0EE] text-[#B42318] border-[#F4C2BA] font-semibold"
+                                  : attempt.tab_switches > 0
+                                    ? "bg-[#FEF6E6] text-[#A15C07] border-[#F0D59E]"
+                                    : "bg-[#FAF9F6] text-[#5E5B55] border-[#E4DFD6]"
+                              }`}
+                              title="Times student left the exam tab"
+                            >
+                              {attempt.tab_switches}{" "}
+                              {attempt.tab_switches === 1
+                                ? "tab switch"
+                                : "tab switches"}
+                            </span>
+                            {attempt.extra_minutes > 0 && (
+                              <span className="font-mono text-[11px] px-2 py-0.5 border border-[#C6E4D2] bg-[#EBF5EF] text-[#143D30]">
+                                +{attempt.extra_minutes}m extra
+                              </span>
+                            )}
                           </div>
                           <p className="text-xs text-[#5E5B55] mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                             <span>
@@ -940,7 +1059,8 @@ export default function TestDetailClient({
                                   <Clock className="h-3 w-3" />
                                   {formatRemainingForAttempt(
                                     attempt.started_at,
-                                    quiz.duration_minutes
+                                    quiz.duration_minutes,
+                                    attempt.extra_minutes
                                   )}
                                 </span>
                               </>
@@ -976,6 +1096,20 @@ export default function TestDetailClient({
                             </div>
                           </div>
                           <div className="flex items-center gap-1.5 pl-2 border-l border-[#E4DFD6]">
+                            {attempt.status === "in_progress" && (
+                              <button
+                                type="button"
+                                disabled={grantingTimeId === attempt.id}
+                                onClick={() =>
+                                  handleGrantExtraTime(attempt.id, 5)
+                                }
+                                className="inline-flex items-center gap-1 border border-[#C6E4D2] bg-[#EBF5EF] px-2.5 py-1.5 text-xs font-mono font-semibold text-[#143D30] hover:bg-[#D9EFE2] disabled:opacity-50 cursor-pointer"
+                                title="Grant 5 extra minutes to this student"
+                              >
+                                <Clock className="h-3.5 w-3.5" />
+                                +5m
+                              </button>
+                            )}
                             {mcqQuestions.length > 0 && (
                               <button
                                 type="button"
@@ -1313,6 +1447,31 @@ export default function TestDetailClient({
               />
             </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55] mb-1">
+                  Opens At (optional)
+                </label>
+                <input
+                  type="datetime-local"
+                  value={sOpensAt}
+                  onChange={(e) => setSOpensAt(e.target.value)}
+                  className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-3 py-2 text-xs font-mono focus:bg-white focus:border-[#143D30] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55] mb-1">
+                  Closes At (optional)
+                </label>
+                <input
+                  type="datetime-local"
+                  value={sClosesAt}
+                  onChange={(e) => setSClosesAt(e.target.value)}
+                  className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-3 py-2 text-xs font-mono focus:bg-white focus:border-[#143D30] focus:outline-none"
+                />
+              </div>
+            </div>
+
             <div className="space-y-2.5 pt-1">
               <label className="flex items-center gap-2.5 text-sm text-[#161614] cursor-pointer">
                 <input
@@ -1323,7 +1482,7 @@ export default function TestDetailClient({
                   }
                   className="h-4 w-4 accent-[#143D30]"
                 />
-                Assessment is Open
+                Assessment is Open (honors optional schedule window above)
               </label>
 
               <label className="flex items-center gap-2.5 text-sm text-[#161614] cursor-pointer">
@@ -1334,6 +1493,16 @@ export default function TestDetailClient({
                   className="h-4 w-4 accent-[#143D30]"
                 />
                 Show score to students after submitting
+              </label>
+
+              <label className="flex items-center gap-2.5 text-sm text-[#161614] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={sShowReview}
+                  onChange={(e) => setSShowReview(e.target.checked)}
+                  className="h-4 w-4 accent-[#143D30]"
+                />
+                Allow students to review their MCQ answers after submitting
               </label>
             </div>
 

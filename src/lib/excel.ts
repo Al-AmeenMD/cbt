@@ -232,6 +232,8 @@ export interface ResultsExportRow {
   manualScore: number;
   totalScore: number;
   maxScore: number;
+  tabSwitches: number;
+  extraMinutes: number;
   startedAt: string;
   submittedAt: string;
   codeAnswers: Record<string, string>;
@@ -249,6 +251,8 @@ export function buildResultsExportBuffer(
     "Manual Score": r.manualScore,
     "Total Score": r.totalScore,
     "Max Score": r.maxScore,
+    "Tab Switches": r.tabSwitches,
+    "Extra Minutes": r.extraMinutes,
     "Started At": r.startedAt,
     "Submitted At": r.submittedAt,
     ...r.codeAnswers,

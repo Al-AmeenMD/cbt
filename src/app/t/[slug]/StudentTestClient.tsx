@@ -12,7 +12,6 @@ import {
   CloudCheck,
   Loader2,
   ArrowLeft,
-  Code2,
   Flag,
 } from "lucide-react";
 import type { PublicQuestion } from "@/lib/types";
@@ -54,7 +53,6 @@ function formatCountdown(ms: number): string {
 export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
   const storageKey = `cbt_student_${quiz.slug}`;
 
-  // Phase: "entry" | "active" | "submitted"
   const [phase, setPhase] = useState<"entry" | "active" | "submitted">("entry");
 
   // Entry form
@@ -84,7 +82,6 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
   const [showResults, setShowResults] = useState(false);
   const [score, setScore] = useState<ScoreSummary | null>(null);
 
-  // Refs for timer & autosave
   const deadlineMsRef = useRef<number>(0);
   const clockOffsetRef = useRef<number>(0);
   const autoSubmittedRef = useRef<boolean>(false);
@@ -125,7 +122,7 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
             })
           );
         } catch {
-          // ignore storage errors
+          // ignore
         }
 
         setStudentName(data.studentName || name);
@@ -169,8 +166,6 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
     [quiz.slug, storageKey]
   );
 
-  // Auto-resume on refresh if student already started in this browser session,
-  // or pre-fill Student ID & Test Password if coming from the portal login
   useEffect(() => {
     const id = setTimeout(() => {
       try {
@@ -211,7 +206,6 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
       setExamError("");
       setShowConfirmModal(false);
 
-      // Flush any pending debounced code saves first
       for (const timer of Object.values(codeDebounceRef.current)) {
         clearTimeout(timer);
       }
@@ -248,7 +242,6 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
     [attemptId, activeStudentId, submitting]
   );
 
-  // Server-synced countdown timer
   useEffect(() => {
     if (phase !== "active") return;
 
@@ -345,7 +338,6 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
     });
   }
 
-  // Restore flagged questions on mount
   useEffect(() => {
     const id = setTimeout(() => {
       try {
@@ -372,44 +364,46 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
   // 1. ENTRY & INSTRUCTIONS SCREEN
   if (phase === "entry") {
     return (
-      <div className="min-h-screen bg-slate-50 py-8 px-4">
-        <div className="max-w-lg mx-auto">
+      <div className="min-h-screen bg-[#F6F4EF] py-8 px-4">
+        <div className="max-w-xl mx-auto">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-sm text-slate-600 hover:text-slate-900 mb-5"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-[#5E5B55] hover:text-[#161614] mb-6"
           >
-            <ArrowLeft className="h-4 w-4" />
-            All Tests
+            <ArrowLeft className="h-3.5 w-3.5" />
+            ExamDesk
           </Link>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm">
-            <div className="flex items-center justify-between gap-2">
+          <div className="bg-white border border-[#E4DFD6] border-t-[3px] border-t-[#143D30] p-6 sm:p-8">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5E5B55] pb-4 border-b border-[#E4DFD6]">
               <span
-                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${
-                  quiz.status === "open"
-                    ? "bg-emerald-50 text-emerald-700 ring-emerald-600/20"
-                    : "bg-slate-100 text-slate-600 ring-slate-500/20"
+                className={`inline-flex items-center gap-1.5 font-semibold ${
+                  quiz.status === "open" ? "text-[#1F6E4A]" : "text-[#5E5B55]"
                 }`}
               >
-                {quiz.status === "open" ? "Open" : "Closed"}
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    quiz.status === "open" ? "bg-[#1F6E4A]" : "bg-[#A39E93]"
+                  }`}
+                />
+                {quiz.status === "open" ? "Open for Entry" : "Closed"}
               </span>
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
-                <Clock className="h-3.5 w-3.5" />
-                {quiz.duration_minutes} minutes &middot; {quiz.question_count}{" "}
+              <span className="font-mono">
+                {quiz.duration_minutes} min &middot; {quiz.question_count}{" "}
                 questions
               </span>
             </div>
 
-            <h1 className="mt-3 text-2xl font-bold text-slate-900">
+            <h1 className="mt-5 font-serif text-3xl font-medium text-[#161614]">
               {quiz.title}
             </h1>
 
             {quiz.instructions && (
-              <div className="mt-4 rounded-xl bg-slate-50 border border-slate-200 p-4">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                  Instructions
+              <div className="mt-5 bg-[#FAF9F6] border border-[#E4DFD6] p-4">
+                <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5E5B55] mb-1.5">
+                  Examination Instructions
                 </h2>
-                <p className="text-sm text-slate-700 whitespace-pre-wrap leading-relaxed">
+                <p className="text-sm text-[#3A3834] whitespace-pre-wrap leading-relaxed">
                   {quiz.instructions}
                 </p>
               </div>
@@ -420,28 +414,28 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
                 e.preventDefault();
                 startOrResume(studentName, studentId, testPassword, false);
               }}
-              className="mt-6 space-y-4"
+              className="mt-6 space-y-5"
             >
               {fromPortalLogin ? (
-                <div className="rounded-xl bg-indigo-50 border border-indigo-200 p-4 space-y-2">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
-                    Student Details
+                <div className="border border-[#E4DFD6] border-l-[3px] border-l-[#143D30] bg-[#FAF9F6] p-4 space-y-2.5">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#143D30]">
+                    Candidate Details
                   </div>
-                  <div className="flex items-center justify-between gap-2 text-sm">
-                    <span className="text-slate-600">Full Name</span>
-                    <span className="font-semibold text-slate-900">
+                  <div className="flex items-center justify-between gap-2 text-sm border-b border-[#EAE5DC] pb-2">
+                    <span className="text-[#5E5B55]">Full Name</span>
+                    <span className="font-semibold text-[#161614]">
                       {studentName || "—"}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2 text-sm">
-                    <span className="text-slate-600">Student ID</span>
-                    <span className="font-mono font-semibold text-indigo-800 bg-white px-2.5 py-0.5 rounded border border-indigo-200">
+                    <span className="text-[#5E5B55]">Student ID</span>
+                    <span className="font-mono font-semibold text-[#143D30] bg-[#EBF5EF] border border-[#C6E4D2] px-2 py-0.5 text-xs">
                       {studentId}
                     </span>
                   </div>
-                  <p className="pt-1 text-xs text-slate-500">
-                    One attempt per Student ID. If you refresh or disconnect,
-                    you will resume right where you left off.
+                  <p className="pt-1 text-xs text-[#5E5B55]">
+                    One attempt per Student ID. Refreshing or reconnecting
+                    resumes your exact timer and saved answers.
                   </p>
                 </div>
               ) : (
@@ -449,7 +443,7 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
                   <div>
                     <label
                       htmlFor="student-id"
-                      className="block text-sm font-medium text-slate-700 mb-1"
+                      className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55] mb-1.5"
                     >
                       Student ID
                     </label>
@@ -459,19 +453,15 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
                       required
                       value={studentId}
                       onChange={(e) => setStudentId(e.target.value)}
-                      placeholder="e.g. PY2026-01"
-                      className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm font-mono uppercase focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                      placeholder="PY2026-01"
+                      className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-3.5 py-2.5 text-base sm:text-sm font-mono uppercase text-[#161614] focus:bg-white focus:border-[#143D30] focus:outline-none"
                     />
-                    <p className="mt-1 text-xs text-slate-500">
-                      One attempt per Student ID. If you refresh or disconnect,
-                      enter the same ID to resume where you left off.
-                    </p>
                   </div>
 
                   <div>
                     <label
                       htmlFor="test-password"
-                      className="block text-sm font-medium text-slate-700 mb-1"
+                      className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55] mb-1.5"
                     >
                       Test Password
                     </label>
@@ -482,14 +472,14 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
                       value={testPassword}
                       onChange={(e) => setTestPassword(e.target.value)}
                       placeholder="Enter test password"
-                      className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                      className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-3.5 py-2.5 text-base sm:text-sm text-[#161614] focus:bg-white focus:border-[#143D30] focus:outline-none"
                     />
                   </div>
                 </>
               )}
 
               {entryError && (
-                <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
+                <div className="border-l-2 border-[#B42318] bg-[#FEF0EE] px-3.5 py-2.5 text-sm text-[#912018]">
                   {entryError}
                 </div>
               )}
@@ -497,9 +487,9 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
               <button
                 type="submit"
                 disabled={starting}
-                className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors cursor-pointer"
+                className="w-full bg-[#143D30] px-4 py-3 text-sm font-semibold text-white hover:bg-[#0D2B22] disabled:opacity-50 transition-colors cursor-pointer"
               >
-                {starting ? "Starting..." : "Start Test"}
+                {starting ? "Starting..." : "Begin Examination"}
               </button>
 
               {fromPortalLogin && (
@@ -513,7 +503,7 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
                         // ignore
                       }
                     }}
-                    className="text-xs text-slate-500 hover:text-indigo-600 underline underline-offset-4"
+                    className="text-xs text-[#5E5B55] hover:text-[#161614] underline underline-offset-4"
                   >
                     Not {studentName || studentId}? Sign in with a different ID
                   </Link>
@@ -529,37 +519,43 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
   // 3. SUBMITTED SCREEN
   if (phase === "submitted") {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center px-4 py-10">
-        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-          <div className="mx-auto h-14 w-14 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center">
-            <CheckCircle2 className="h-8 w-8" />
-          </div>
-          <h1 className="mt-4 text-2xl font-bold text-slate-900">
-            Test Submitted
+      <div className="min-h-screen bg-[#F6F4EF] flex items-center justify-center px-4 py-10">
+        <div className="w-full max-w-md bg-white border border-[#E4DFD6] border-t-[3px] border-t-[#1F6E4A] p-8 text-center">
+          <CheckCircle2 className="h-10 w-10 text-[#1F6E4A] mx-auto" />
+          <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#1F6E4A]">
+            Submission Confirmed
+          </p>
+          <h1 className="mt-1 font-serif text-3xl font-medium text-[#161614]">
+            Paper Submitted
           </h1>
-          <p className="mt-1.5 text-sm text-slate-600">
-            Thank you, <span className="font-semibold">{activeStudentName}</span>{" "}
-            (<span className="font-mono">{activeStudentId}</span>). Your answers
-            for <span className="font-medium">{quiz.title}</span> have been
-            recorded.
+          <p className="mt-2.5 text-sm text-[#5E5B55] leading-relaxed">
+            <span className="font-semibold text-[#161614]">
+              {activeStudentName}
+            </span>{" "}
+            (<span className="font-mono">{activeStudentId}</span>), your answers
+            for <span className="font-medium text-[#161614]">{quiz.title}</span>{" "}
+            have been recorded.
           </p>
 
           {submittedAt && (
-            <p className="mt-2 text-xs text-slate-400">
-              Submitted at {new Date(submittedAt).toLocaleString()}
+            <p className="mt-2 font-mono text-xs text-[#8C877E]">
+              {new Date(submittedAt).toLocaleString()}
             </p>
           )}
 
           {showResults && score && (
-            <div className="mt-6 rounded-xl bg-indigo-50 border border-indigo-200 p-5">
-              <div className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
-                Your Score
+            <div className="mt-6 bg-[#FAF9F6] border border-[#E4DFD6] p-5">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5E5B55]">
+                Recorded Score
               </div>
-              <div className="mt-1 text-3xl font-bold text-indigo-900">
-                {score.totalScore} / {score.maxScore}
+              <div className="mt-1 font-serif text-4xl font-semibold text-[#143D30] tabular-nums">
+                {score.totalScore}{" "}
+                <span className="text-xl text-[#8C877E] font-normal">
+                  / {score.maxScore}
+                </span>
               </div>
               {score.hasCodeQuestions && (
-                <p className="mt-2 text-xs text-indigo-700">
+                <p className="mt-2 text-xs text-[#5E5B55]">
                   Includes {score.mcqScore} auto-marked MCQ points. Code
                   questions are marked manually by your instructor.
                 </p>
@@ -577,7 +573,7 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
                   // ignore
                 }
               }}
-              className="inline-flex items-center justify-center rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center justify-center border border-[#D8D2C7] px-5 py-2.5 text-sm font-semibold text-[#161614] hover:border-[#161614] transition-colors"
             >
               Return to ExamDesk
             </Link>
@@ -595,47 +591,47 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
     remainingMs !== null && remainingMs > 120_000 && remainingMs <= 300_000;
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
-      {/* Sticky Exam Header */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-20">
-        <div className="max-w-3xl mx-auto px-3 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between gap-2 sm:gap-3">
+    <div className="min-h-screen flex flex-col bg-[#F6F4EF]">
+      {/* Sticky Exam Bar */}
+      <header className="bg-white border-b border-[#E4DFD6] sticky top-0 z-20">
+        <div className="max-w-3xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2 sm:gap-4">
           <div className="min-w-0">
-            <h1 className="font-bold text-slate-900 text-sm sm:text-base truncate">
+            <h1 className="font-serif font-semibold text-[#161614] text-base sm:text-lg truncate">
               {quiz.title}
             </h1>
-            <div className="flex items-center gap-1.5 text-xs text-slate-500">
+            <div className="flex items-center gap-1.5 text-xs text-[#5E5B55]">
               <span className="truncate">{activeStudentName}</span>
-              <span>&middot;</span>
+              <span className="text-[#D8D2C7]">/</span>
               <span className="font-mono shrink-0">{activeStudentId}</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <div className="flex items-center gap-1 text-xs text-slate-500">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="flex items-center gap-1 text-xs text-[#5E5B55]">
               {saveState === "saving" && (
                 <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-500" />
-                  <span className="hidden sm:inline">Saving...</span>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#143D30]" />
+                  <span className="hidden sm:inline">Saving</span>
                 </>
               )}
               {saveState === "saved" && (
                 <>
-                  <CloudCheck className="h-3.5 w-3.5 text-emerald-600" />
+                  <CloudCheck className="h-3.5 w-3.5 text-[#1F6E4A]" />
                   <span className="hidden sm:inline">Saved</span>
                 </>
               )}
               {saveState === "error" && (
-                <span className="text-red-600">Error</span>
+                <span className="text-[#B42318]">Error</span>
               )}
             </div>
 
             <div
-              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 sm:px-3 py-1.5 font-mono text-sm sm:text-base font-bold border ${
+              className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 font-mono text-sm sm:text-base font-bold tabular-nums border ${
                 isLowTime
-                  ? "bg-red-50 text-red-700 border-red-300 animate-pulse"
+                  ? "bg-[#FEF0EE] text-[#B42318] border-[#F4C2BA] animate-pulse"
                   : isWarnTime
-                    ? "bg-amber-50 text-amber-800 border-amber-300"
-                    : "bg-slate-100 text-slate-900 border-slate-200"
+                    ? "bg-[#FEF6E6] text-[#A15C07] border-[#F0D59E]"
+                    : "bg-[#FAF9F6] text-[#161614] border-[#D8D2C7]"
               }`}
               aria-label="Time remaining"
             >
@@ -646,46 +642,46 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
         </div>
       </header>
 
-      <main className="flex-1 max-w-3xl w-full mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-4 sm:space-y-5">
+      <main className="flex-1 max-w-3xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-7 space-y-5">
         {examError && (
-          <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 flex items-start gap-2">
+          <div className="border-l-2 border-[#B42318] bg-[#FEF0EE] p-4 text-sm text-[#912018] flex items-start gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
             <span>{examError}</span>
           </div>
         )}
 
-        {/* Active Question Card */}
+        {/* Active Question Paper Card */}
         {currentQ && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-7 shadow-xs">
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <span className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
+          <div className="bg-white border border-[#E4DFD6] p-5 sm:p-8">
+            <div className="flex items-center justify-between gap-2 pb-4 border-b border-[#EFECE6]">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#143D30]">
                 Question {currentIdx + 1} of {questions.length}
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => toggleFlag(currentQ.id)}
-                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium border transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium border transition-colors cursor-pointer ${
                     flaggedIds.includes(currentQ.id)
-                      ? "border-amber-300 bg-amber-50 text-amber-800"
-                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                      ? "border-[#E3B868] bg-[#FEF6E6] text-[#A15C07]"
+                      : "border-[#E4DFD6] bg-white text-[#5E5B55] hover:border-[#161614] hover:text-[#161614]"
                   }`}
                 >
                   <Flag className="h-3.5 w-3.5" />
                   {flaggedIds.includes(currentQ.id) ? "Flagged" : "Flag"}
                 </button>
-                <span className="text-xs text-slate-500">
-                  {currentQ.points} {currentQ.points === 1 ? "mark" : "marks"}
+                <span className="font-mono text-xs text-[#5E5B55]">
+                  {currentQ.points} {currentQ.points === 1 ? "pt" : "pts"}
                 </span>
               </div>
             </div>
 
-            <p className="text-base sm:text-lg font-medium text-slate-900 whitespace-pre-wrap leading-relaxed">
+            <p className="mt-5 font-serif text-lg sm:text-[22px] text-[#161614] whitespace-pre-wrap leading-relaxed">
               {currentQ.prompt}
             </p>
 
             {currentQ.type === "mcq" ? (
-              <div className="mt-4 sm:mt-5 space-y-2.5">
+              <div className="mt-6 space-y-2.5">
                 {currentQ.options.map((opt, oi) => {
                   const selected = currentAns?.selectedOptionId === opt.id;
                   return (
@@ -693,22 +689,22 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
                       key={opt.id}
                       type="button"
                       onClick={() => handleSelectOption(currentQ.id, opt.id)}
-                      className={`w-full text-left rounded-xl border p-3.5 sm:p-4 min-h-[52px] transition-all flex items-start gap-3 cursor-pointer active:scale-[0.99] ${
+                      className={`w-full text-left border p-3.5 sm:p-4 min-h-[52px] transition-colors flex items-start gap-3.5 cursor-pointer ${
                         selected
-                          ? "border-indigo-600 bg-indigo-50/70 ring-2 ring-indigo-600/20"
-                          : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
+                          ? "border-[#143D30] bg-[#EBF5EF]/70"
+                          : "border-[#E4DFD6] bg-white hover:bg-[#FAF9F6] hover:border-[#BDB6A9]"
                       }`}
                     >
                       <span
-                        className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                        className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center font-mono text-xs font-bold border ${
                           selected
-                            ? "bg-indigo-600 text-white"
-                            : "bg-slate-100 text-slate-600"
+                            ? "bg-[#143D30] text-white border-[#143D30]"
+                            : "bg-[#FAF9F6] text-[#5E5B55] border-[#D8D2C7]"
                         }`}
                       >
                         {String.fromCharCode(65 + oi)}
                       </span>
-                      <span className="text-sm sm:text-base text-slate-800 leading-snug">
+                      <span className="text-sm sm:text-base text-[#161614] leading-snug">
                         {opt.text}
                       </span>
                     </button>
@@ -716,13 +712,13 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
                 })}
               </div>
             ) : (
-              <div className="mt-4 sm:mt-5">
-                <label className="flex items-center gap-1.5 text-xs font-medium text-slate-600 mb-2">
-                  <Code2 className="h-4 w-4 text-purple-600" />
-                  Type your Python code below (saved automatically):
-                </label>
+              <div className="mt-6 border border-[#2A2E2C] bg-[#141716]">
+                <div className="px-3.5 py-2 border-b border-[#2A2E2C] flex items-center justify-between text-[11px] font-mono text-[#9BA39E]">
+                  <span>answer.py</span>
+                  <span>Autosaved</span>
+                </div>
                 <textarea
-                  rows={4}
+                  rows={5}
                   value={currentAns?.codeAnswer ?? ""}
                   onChange={(e) =>
                     handleCodeChange(currentQ.id, e.target.value)
@@ -732,7 +728,7 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
                   autoCapitalize="off"
                   autoCorrect="off"
                   placeholder="# Write your Python code here..."
-                  className="w-full rounded-xl border border-slate-300 bg-slate-900 text-slate-100 p-3.5 sm:p-4 font-mono text-base sm:text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                  className="w-full bg-transparent text-[#F2F4F3] p-4 font-mono text-base sm:text-sm focus:outline-none placeholder:text-[#5B635E]"
                 />
               </div>
             )}
@@ -745,7 +741,7 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
             type="button"
             disabled={currentIdx === 0}
             onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
-            className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-4 py-3 min-h-[44px] text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1 border border-[#D8D2C7] bg-white px-4 py-3 min-h-[44px] text-sm font-semibold text-[#161614] hover:border-[#161614] disabled:opacity-40 cursor-pointer transition-colors"
           >
             <ChevronLeft className="h-4 w-4" />
             Previous
@@ -758,7 +754,7 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
                 onClick={() =>
                   setCurrentIdx((i) => Math.min(questions.length - 1, i + 1))
                 }
-                className="inline-flex items-center justify-center gap-1 rounded-xl bg-indigo-600 px-5 py-3 min-h-[44px] text-sm font-semibold text-white hover:bg-indigo-700 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1 bg-[#143D30] px-5 py-3 min-h-[44px] text-sm font-semibold text-white hover:bg-[#0D2B22] cursor-pointer transition-colors"
               >
                 Next
                 <ChevronRight className="h-4 w-4" />
@@ -768,24 +764,24 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
                 type="button"
                 onClick={() => setShowConfirmModal(true)}
                 disabled={submitting}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-3 min-h-[44px] text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 bg-[#143D30] px-5 py-3 min-h-[44px] text-sm font-semibold text-white hover:bg-[#0D2B22] disabled:opacity-50 cursor-pointer transition-colors"
               >
                 <Send className="h-4 w-4" />
-                Submit Test
+                Submit Paper
               </button>
             )}
           </div>
         </div>
 
-        {/* Question Jump Bar (below question so options stay visible on phones & laptops) */}
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 mb-2.5">
-            <span className="font-medium text-slate-700">
+        {/* Question Navigator (below question) */}
+        <div className="bg-white border border-[#E4DFD6] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5E5B55] mb-3 pb-2.5 border-b border-[#EFECE6]">
+            <span className="font-mono font-semibold text-[#161614]">
               {answeredCount} / {questions.length} answered
             </span>
             <div className="flex items-center gap-3">
               {flaggedIds.length > 0 && (
-                <span className="text-amber-700 font-medium">
+                <span className="text-[#A15C07] font-semibold">
                   {flaggedIds.length} flagged
                 </span>
               )}
@@ -794,9 +790,9 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
                   type="button"
                   onClick={() => setShowConfirmModal(true)}
                   disabled={submitting}
-                  className="font-semibold text-emerald-700 hover:underline cursor-pointer"
+                  className="font-semibold text-[#143D30] hover:underline underline-offset-4 cursor-pointer"
                 >
-                  Submit Test
+                  Finish & Submit
                 </button>
               )}
             </div>
@@ -815,20 +811,20 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
                   key={q.id}
                   type="button"
                   onClick={() => setCurrentIdx(idx)}
-                  className={`relative h-9 w-9 sm:h-8 sm:w-8 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`relative h-9 w-9 sm:h-8 sm:w-8 font-mono text-xs font-semibold border transition-colors cursor-pointer ${
                     isCurrent
-                      ? "bg-indigo-600 text-white ring-2 ring-indigo-600/30"
+                      ? "bg-[#143D30] text-white border-[#143D30]"
                       : isFlagged
-                        ? "bg-amber-100 text-amber-900 border border-amber-400"
+                        ? "bg-[#FEF6E6] text-[#A15C07] border-[#E3B868]"
                         : isAnswered
-                          ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
-                          : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                          ? "bg-[#EBF5EF] text-[#1F6E4A] border-[#B6DCC5]"
+                          : "bg-[#FAF9F6] text-[#5E5B55] border-[#E4DFD6] hover:border-[#161614]"
                   }`}
                   title={isFlagged ? "Flagged for review" : undefined}
                 >
                   {idx + 1}
                   {isFlagged && (
-                    <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-white" />
+                    <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-[#C67A08] ring-2 ring-white" />
                   )}
                 </button>
               );
@@ -839,30 +835,30 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
 
       {/* Submit Confirmation Modal */}
       {showConfirmModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-            <h2 className="text-lg font-bold text-slate-900">
-              Submit Your Test?
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#161614]/50 p-4">
+          <div className="w-full max-w-md bg-white border border-[#E4DFD6] border-t-[3px] border-t-[#143D30] p-6">
+            <h2 className="font-serif text-2xl font-medium text-[#161614]">
+              Submit Your Paper?
             </h2>
-            <p className="mt-2 text-sm text-slate-600">
+            <p className="mt-2 text-sm text-[#5E5B55] leading-relaxed">
               You have answered{" "}
-              <span className="font-semibold text-slate-900">
+              <span className="font-mono font-semibold text-[#161614]">
                 {answeredCount} of {questions.length}
               </span>{" "}
-              questions. Once submitted, you cannot change your answers.
+              questions. Once submitted, your answers cannot be edited.
             </p>
             {answeredCount < questions.length && (
-              <div className="mt-3 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-800">
-                You still have {questions.length - answeredCount} unanswered{" "}
+              <div className="mt-3 border-l-2 border-[#C67A08] bg-[#FEF6E6] px-3 py-2 text-xs text-[#A15C07]">
+                {questions.length - answeredCount} unanswered{" "}
                 {questions.length - answeredCount === 1
                   ? "question"
-                  : "questions"}
-                .
+                  : "questions"}{" "}
+                remaining.
               </div>
             )}
             {flaggedIds.length > 0 && (
-              <div className="mt-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-800">
-                You have {flaggedIds.length} flagged{" "}
+              <div className="mt-2 border-l-2 border-[#C67A08] bg-[#FEF6E6] px-3 py-2 text-xs text-[#A15C07]">
+                {flaggedIds.length} flagged{" "}
                 {flaggedIds.length === 1 ? "question" : "questions"} marked for
                 review.
               </div>
@@ -871,7 +867,7 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
               <button
                 type="button"
                 onClick={() => setShowConfirmModal(false)}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="border border-[#D8D2C7] px-4 py-2 text-sm font-medium text-[#161614] hover:border-[#161614] cursor-pointer"
               >
                 Go Back
               </button>
@@ -879,9 +875,9 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
                 type="button"
                 disabled={submitting}
                 onClick={() => submitAttempt(false)}
-                className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+                className="bg-[#143D30] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0D2B22] disabled:opacity-50 cursor-pointer"
               >
-                {submitting ? "Submitting..." : "Yes, Submit Now"}
+                {submitting ? "Submitting..." : "Confirm Submission"}
               </button>
             </div>
           </div>

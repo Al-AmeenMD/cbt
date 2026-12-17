@@ -20,16 +20,22 @@ export default async function StudentTestPage({
 
   if (!quiz) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center px-4 text-center">
-        <h1 className="text-2xl font-bold text-slate-900">Test Not Found</h1>
-        <p className="mt-2 text-sm text-slate-600">
-          This test link is invalid or the test has been removed.
+      <div className="min-h-screen bg-[#F6F4EF] flex flex-col items-center justify-center px-4 text-center">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#5E5B55]">
+          404 · ExamDesk
+        </p>
+        <h1 className="mt-2 font-serif text-3xl font-medium text-[#161614]">
+          Assessment Not Found
+        </h1>
+        <p className="mt-2 text-sm text-[#5E5B55] max-w-sm">
+          This test link is invalid or the test has been removed by your
+          instructor.
         </p>
         <Link
           href="/"
-          className="mt-5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+          className="mt-6 bg-[#143D30] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#0D2B22] transition-colors"
         >
-          Back to Available Tests
+          Return to ExamDesk
         </Link>
       </div>
     );

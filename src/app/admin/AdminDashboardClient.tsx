@@ -12,12 +12,9 @@ import {
   CopyPlus,
   Trash2,
   BarChart3,
-  Clock,
-  HelpCircle,
-  Users,
   ExternalLink,
   KeyRound,
-  UserCheck,
+  Users,
 } from "lucide-react";
 import type { QuizSummary, StudentRecord } from "@/lib/types";
 
@@ -33,7 +30,9 @@ function toSlug(value: string) {
 export default function AdminDashboardClient() {
   const router = useRouter();
   const [quizzes, setQuizzes] = useState<QuizSummary[]>([]);
-  const [directoryStudents, setDirectoryStudents] = useState<StudentRecord[]>([]);
+  const [directoryStudents, setDirectoryStudents] = useState<StudentRecord[]>(
+    []
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -178,154 +177,205 @@ export default function AdminDashboardClient() {
     setTimeout(() => setCopiedId(null), 2000);
   }
 
+  const openCount = quizzes.filter((q) => q.status === "open").length;
+  const totalSubmissions = quizzes.reduce(
+    (sum, q) => sum + (q.submission_count || 0),
+    0
+  );
+
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-10">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
+    <div className="min-h-screen flex flex-col bg-[#F6F4EF]">
+      <header className="bg-white border-b border-[#E4DFD6] sticky top-0 z-10">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-baseline gap-3">
             <Link
               href="/admin"
-              className="flex items-center gap-2 font-semibold text-slate-900 text-lg"
+              className="font-serif text-2xl font-semibold tracking-tight text-[#161614] flex items-baseline gap-0.5"
             >
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white text-sm font-bold">
-                ED
-              </span>
-              <span>ExamDesk Admin</span>
+              <span>ExamDesk</span>
+              <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#143D30]" />
             </Link>
+            <span className="hidden sm:inline text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5E5B55] border-l border-[#E4DFD6] pl-3">
+              Instructor
+            </span>
           </div>
-          <div className="flex items-center gap-3">
+
+          <div className="flex items-center gap-2 sm:gap-3">
             <Link
               href="/admin/students"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 border border-[#D8D2C7] bg-white px-3 py-1.5 text-xs font-semibold text-[#161614] hover:border-[#161614] transition-colors"
             >
-              <Users className="h-4 w-4 text-indigo-600" />
+              <Users className="h-3.5 w-3.5 text-[#143D30]" />
               Students ({directoryStudents.length})
             </Link>
             <Link
               href="/"
-              className="inline-flex items-center gap-1 text-sm text-slate-600 hover:text-indigo-600"
+              className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-[0.08em] text-[#5E5B55] hover:text-[#161614]"
             >
-              Student View
-              <ExternalLink className="h-3.5 w-3.5" />
+              Portal
+              <ExternalLink className="h-3 w-3" />
             </Link>
             <button
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 border border-[#D8D2C7] bg-[#FAF9F6] px-3 py-1.5 text-xs font-semibold text-[#5E5B55] hover:text-[#161614] hover:border-[#161614] transition-colors cursor-pointer"
             >
-              <LogOut className="h-4 w-4" />
-              Logout
+              <LogOut className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Logout</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10">
+        {/* Top Heading + Primary Action */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-[#E4DFD6]">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">Your Tests</h1>
-            <p className="text-sm text-slate-600 mt-0.5">
-              Create, open/close, edit, duplicate, or view results for each
-              test.
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#143D30]">
+              Overview
             </p>
+            <h1 className="mt-1 font-serif text-3xl sm:text-4xl font-medium text-[#161614]">
+              Assessments
+            </h1>
           </div>
           <button
             onClick={() => setShowCreate(true)}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 bg-[#143D30] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0D2B22] transition-colors cursor-pointer"
           >
             <Plus className="h-4 w-4" />
-            Create New Test
+            New Assessment
           </button>
         </div>
 
+        {/* Summary Ledger Strip */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 bg-white border-x border-b border-[#E4DFD6] divide-y sm:divide-y-0 divide-x divide-[#E4DFD6] mb-8">
+          <div className="p-4 sm:p-5">
+            <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55]">
+              Total Tests
+            </div>
+            <div className="mt-1 font-serif text-2xl sm:text-3xl font-medium text-[#161614] tabular-nums">
+              {quizzes.length}
+            </div>
+          </div>
+          <div className="p-4 sm:p-5">
+            <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55]">
+              Open Now
+            </div>
+            <div className="mt-1 font-serif text-2xl sm:text-3xl font-medium text-[#1F6E4A] tabular-nums">
+              {openCount}
+            </div>
+          </div>
+          <div className="p-4 sm:p-5">
+            <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55]">
+              Submissions
+            </div>
+            <div className="mt-1 font-serif text-2xl sm:text-3xl font-medium text-[#161614] tabular-nums">
+              {totalSubmissions}
+            </div>
+          </div>
+          <Link
+            href="/admin/students"
+            className="p-4 sm:p-5 hover:bg-[#FAF9F6] transition-colors block"
+          >
+            <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55]">
+              Students →
+            </div>
+            <div className="mt-1 font-serif text-2xl sm:text-3xl font-medium text-[#143D30] tabular-nums">
+              {directoryStudents.length}
+            </div>
+          </Link>
+        </div>
+
         {error && (
-          <div className="mb-6 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          <div className="mb-6 border-l-2 border-[#B42318] bg-[#FEF0EE] p-4 text-sm text-[#912018]">
             {error}
           </div>
         )}
 
         {loading ? (
-          <div className="rounded-xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-500">
-            Loading tests...
+          <div className="bg-white border border-[#E4DFD6] p-12 text-center text-sm text-[#5E5B55]">
+            Loading assessments...
           </div>
         ) : quizzes.length === 0 ? (
-          <div className="rounded-xl border border-slate-200 bg-white p-12 text-center">
-            <h2 className="text-lg font-semibold text-slate-800">
-              No tests yet
+          <div className="bg-white border border-[#E4DFD6] p-12 text-center">
+            <h2 className="font-serif text-2xl font-medium text-[#161614]">
+              No assessments created yet
             </h2>
-            <p className="mt-1 text-sm text-slate-500">
-              Create your first test (e.g. Python Programming Test 1) to start
-              adding questions.
+            <p className="mt-1.5 text-sm text-[#5E5B55]">
+              Create your first assessment to add questions, assign students,
+              and set a test password.
             </p>
             <button
               onClick={() => setShowCreate(true)}
-              className="mt-4 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 cursor-pointer"
+              className="mt-5 inline-flex items-center gap-2 bg-[#143D30] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0D2B22] cursor-pointer"
             >
               <Plus className="h-4 w-4" />
-              Create Test
+              Create First Assessment
             </button>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="bg-white border border-[#E4DFD6] divide-y divide-[#E4DFD6]">
             {quizzes.map((quiz) => (
               <div
                 key={quiz.id}
-                className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4"
+                className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 hover:bg-[#FAF9F6]/60 transition-colors"
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2.5">
                     <Link
                       href={`/admin/tests/${quiz.id}`}
-                      className="text-lg font-semibold text-slate-900 hover:text-indigo-600 truncate"
+                      className="font-serif text-xl sm:text-2xl font-medium text-[#161614] hover:text-[#143D30] truncate"
                     >
                       {quiz.title}
                     </Link>
                     <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${
+                      className={`inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] border ${
                         quiz.status === "open"
-                          ? "bg-emerald-50 text-emerald-700 ring-emerald-600/20"
-                          : "bg-slate-100 text-slate-600 ring-slate-500/20"
+                          ? "bg-[#EBF5EF] text-[#1F6E4A] border-[#C6E4D2]"
+                          : "bg-[#F4F2EC] text-[#5E5B55] border-[#E4DFD6]"
                       }`}
                     >
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          quiz.status === "open"
+                            ? "bg-[#1F6E4A]"
+                            : "bg-[#9E998E]"
+                        }`}
+                      />
                       {quiz.status === "open" ? "Open" : "Closed"}
                     </span>
                   </div>
 
-                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500">
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3.5 w-3.5" />
-                      {quiz.duration_minutes} min
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <HelpCircle className="h-3.5 w-3.5" />
-                      {quiz.question_count} questions
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Users className="h-3.5 w-3.5" />
-                      {quiz.submission_count} submissions
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <UserCheck className="h-3.5 w-3.5" />
-                      {quiz.assigned_student_count} assigned
-                    </span>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-[#5E5B55]">
+                    <span className="font-mono">{quiz.duration_minutes}m</span>
+                    <span className="text-[#D8D2C7]">/</span>
+                    <span>{quiz.question_count} questions</span>
+                    <span className="text-[#D8D2C7]">/</span>
+                    <span>{quiz.submission_count} submissions</span>
+                    <span className="text-[#D8D2C7]">/</span>
+                    <span>{quiz.assigned_student_count} assigned</span>
                     {quiz.access_password && (
-                      <span className="inline-flex items-center gap-1 font-mono bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded">
-                        <KeyRound className="h-3 w-3 text-slate-500" />
-                        {quiz.access_password}
-                      </span>
+                      <>
+                        <span className="text-[#D8D2C7]">/</span>
+                        <span className="inline-flex items-center gap-1 font-mono text-[#161614] bg-[#F4F2EC] border border-[#E4DFD6] px-1.5 py-0.5">
+                          <KeyRound className="h-3 w-3 text-[#5E5B55]" />
+                          {quiz.access_password}
+                        </span>
+                      </>
                     )}
+                    <span className="text-[#D8D2C7]">/</span>
                     <button
                       onClick={() => handleCopyLink(quiz)}
-                      className="inline-flex items-center gap-1 font-mono text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                      className="inline-flex items-center gap-1 font-mono text-[#143D30] hover:underline underline-offset-4 cursor-pointer"
                       title="Copy direct student link"
                     >
                       {copiedId === quiz.id ? (
                         <>
-                          <Check className="h-3.5 w-3.5 text-emerald-600" />
-                          Copied!
+                          <Check className="h-3.5 w-3.5 text-[#1F6E4A]" />
+                          Copied
                         </>
                       ) : (
                         <>
-                          <Copy className="h-3.5 w-3.5" />
+                          <Copy className="h-3 w-3" />
                           /t/{quiz.slug}
                         </>
                       )}
@@ -333,21 +383,21 @@ export default function AdminDashboardClient() {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
                     onClick={() => handleToggleStatus(quiz)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold border transition-colors cursor-pointer ${
+                    className={`px-3 py-1.5 text-xs font-semibold border transition-colors cursor-pointer ${
                       quiz.status === "open"
-                        ? "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
-                        : "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                        ? "border-[#E3B868] bg-[#FEF6E6] text-[#A15C07] hover:bg-[#FDEBC8]"
+                        : "border-[#C6E4D2] bg-[#EBF5EF] text-[#1F6E4A] hover:bg-[#D9EFE2]"
                     }`}
                   >
-                    {quiz.status === "open" ? "Close Test" : "Open Test"}
+                    {quiz.status === "open" ? "Close" : "Open"}
                   </button>
 
                   <Link
                     href={`/admin/tests/${quiz.id}`}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    className="inline-flex items-center gap-1.5 border border-[#D8D2C7] bg-white px-3 py-1.5 text-xs font-semibold text-[#161614] hover:border-[#161614] transition-colors"
                   >
                     <Edit3 className="h-3.5 w-3.5" />
                     Edit
@@ -355,7 +405,7 @@ export default function AdminDashboardClient() {
 
                   <Link
                     href={`/admin/tests/${quiz.id}?tab=results`}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    className="inline-flex items-center gap-1.5 border border-[#D8D2C7] bg-white px-3 py-1.5 text-xs font-semibold text-[#161614] hover:border-[#161614] transition-colors"
                   >
                     <BarChart3 className="h-3.5 w-3.5" />
                     Results
@@ -363,20 +413,18 @@ export default function AdminDashboardClient() {
 
                   <button
                     onClick={() => handleDuplicate(quiz)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-                    title="Duplicate test"
+                    className="inline-flex items-center gap-1 border border-[#D8D2C7] bg-white p-1.5 text-[#5E5B55] hover:text-[#161614] hover:border-[#161614] transition-colors cursor-pointer"
+                    title="Duplicate assessment"
                   >
                     <CopyPlus className="h-3.5 w-3.5" />
-                    Duplicate
                   </button>
 
                   <button
                     onClick={() => setDeleteTarget(quiz)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 cursor-pointer"
-                    title="Delete test"
+                    className="inline-flex items-center gap-1 border border-[#F0CBC6] bg-white p-1.5 text-[#B42318] hover:bg-[#FEF0EE] transition-colors cursor-pointer"
+                    title="Delete assessment"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                    Delete
                   </button>
                 </div>
               </div>
@@ -387,15 +435,15 @@ export default function AdminDashboardClient() {
 
       {/* Create Test Modal */}
       {showCreate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
-            <h2 className="text-lg font-bold text-slate-900">
-              Create New Test
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#161614]/50 p-4 overflow-y-auto">
+          <div className="w-full max-w-lg bg-white border border-[#E4DFD6] border-t-[3px] border-t-[#143D30] p-6 my-8">
+            <h2 className="font-serif text-2xl font-medium text-[#161614]">
+              Create New Assessment
             </h2>
-            <form onSubmit={handleCreate} className="mt-4 space-y-4">
+            <form onSubmit={handleCreate} className="mt-5 space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
-                  Test Title
+                <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55] mb-1">
+                  Title
                 </label>
                 <input
                   type="text"
@@ -405,14 +453,14 @@ export default function AdminDashboardClient() {
                     setTitle(e.target.value);
                     if (!slugTouched) setSlug(toSlug(e.target.value));
                   }}
-                  placeholder="e.g. Python Programming Test 1"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  placeholder="Python Programming Test 1"
+                  className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-3 py-2 text-sm focus:bg-white focus:border-[#143D30] focus:outline-none"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">
+                  <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55] mb-1">
                     URL Slug
                   </label>
                   <input
@@ -424,12 +472,12 @@ export default function AdminDashboardClient() {
                       setSlug(toSlug(e.target.value));
                     }}
                     placeholder="python-test-1"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                    className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-3 py-2 text-sm font-mono focus:bg-white focus:border-[#143D30] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">
-                    Duration (minutes)
+                  <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55] mb-1">
+                    Duration (min)
                   </label>
                   <input
                     type="number"
@@ -438,13 +486,13 @@ export default function AdminDashboardClient() {
                     required
                     value={durationMinutes}
                     onChange={(e) => setDurationMinutes(Number(e.target.value))}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                    className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-3 py-2 text-sm font-mono focus:bg-white focus:border-[#143D30] focus:outline-none"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
+                <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55] mb-1">
                   Test Password
                 </label>
                 <input
@@ -452,21 +500,18 @@ export default function AdminDashboardClient() {
                   required
                   value={accessPassword}
                   onChange={(e) => setAccessPassword(e.target.value)}
-                  placeholder="e.g. PY2026"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  placeholder="PY2026"
+                  className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-3 py-2 text-sm font-mono focus:bg-white focus:border-[#143D30] focus:outline-none"
                 />
-                <p className="mt-1 text-xs text-slate-500">
-                  Students must enter this password along with their Student ID to access the test.
-                </p>
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-sm font-medium text-slate-700">
-                    Assigned Students ({selectedStudentIds.length} selected)
+                  <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55]">
+                    Assigned Students ({selectedStudentIds.length})
                   </label>
                   {directoryStudents.length > 0 && (
-                    <div className="flex items-center gap-2 text-xs">
+                    <div className="flex items-center gap-3 text-xs">
                       <button
                         type="button"
                         onClick={() =>
@@ -474,14 +519,14 @@ export default function AdminDashboardClient() {
                             directoryStudents.map((s) => s.student_id)
                           )
                         }
-                        className="text-indigo-600 hover:underline cursor-pointer"
+                        className="text-[#143D30] font-semibold hover:underline cursor-pointer"
                       >
                         Select all
                       </button>
                       <button
                         type="button"
                         onClick={() => setSelectedStudentIds([])}
-                        className="text-slate-500 hover:underline cursor-pointer"
+                        className="text-[#5E5B55] hover:underline cursor-pointer"
                       >
                         Clear
                       </button>
@@ -490,24 +535,26 @@ export default function AdminDashboardClient() {
                 </div>
 
                 {directoryStudents.length === 0 ? (
-                  <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3 text-xs text-slate-600">
+                  <div className="border border-dashed border-[#D8D2C7] bg-[#FAF9F6] p-3 text-xs text-[#5E5B55]">
                     No students in your directory yet.{" "}
                     <Link
                       href="/admin/students"
-                      className="font-semibold text-indigo-600 hover:underline"
+                      className="font-semibold text-[#143D30] underline"
                     >
-                      Add students in Student Directory
+                      Add students
                     </Link>{" "}
                     or assign them later in Test Settings.
                   </div>
                 ) : (
-                  <div className="max-h-40 overflow-y-auto rounded-lg border border-slate-300 divide-y divide-slate-100">
+                  <div className="max-h-40 overflow-y-auto border border-[#D8D2C7] divide-y divide-[#EFECE6]">
                     {directoryStudents.map((stu) => {
-                      const checked = selectedStudentIds.includes(stu.student_id);
+                      const checked = selectedStudentIds.includes(
+                        stu.student_id
+                      );
                       return (
                         <label
                           key={stu.id}
-                          className="flex items-center justify-between px-3 py-2 text-xs hover:bg-slate-50 cursor-pointer"
+                          className="flex items-center justify-between px-3 py-2 text-xs hover:bg-[#FAF9F6] cursor-pointer"
                         >
                           <span className="flex items-center gap-2.5">
                             <input
@@ -525,13 +572,13 @@ export default function AdminDashboardClient() {
                                   );
                                 }
                               }}
-                              className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+                              className="h-4 w-4 accent-[#143D30]"
                             />
-                            <span className="font-medium text-slate-800">
+                            <span className="font-medium text-[#161614]">
                               {stu.full_name}
                             </span>
                           </span>
-                          <span className="font-mono text-slate-500">
+                          <span className="font-mono text-[#5E5B55]">
                             {stu.student_id}
                           </span>
                         </label>
@@ -542,29 +589,29 @@ export default function AdminDashboardClient() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
-                  Instructions for Students
+                <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55] mb-1">
+                  Instructions
                 </label>
                 <textarea
                   rows={3}
                   value={instructions}
                   onChange={(e) => setInstructions(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-3 py-2 text-sm focus:bg-white focus:border-[#143D30] focus:outline-none"
                 />
               </div>
 
-              <label className="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
+              <label className="flex items-center gap-2.5 text-sm text-[#161614] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={showResults}
                   onChange={(e) => setShowResults(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  className="h-4 w-4 accent-[#143D30]"
                 />
                 Show score to students immediately after submission
               </label>
 
               {createError && (
-                <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                <p className="border-l-2 border-[#B42318] bg-[#FEF0EE] px-3 py-2 text-xs text-[#912018]">
                   {createError}
                 </p>
               )}
@@ -573,14 +620,14 @@ export default function AdminDashboardClient() {
                 <button
                   type="button"
                   onClick={() => setShowCreate(false)}
-                  className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  className="border border-[#D8D2C7] px-4 py-2 text-sm font-medium text-[#161614] hover:border-[#161614] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={creating}
-                  className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+                  className="bg-[#143D30] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0D2B22] disabled:opacity-50 cursor-pointer"
                 >
                   {creating ? "Creating..." : "Create & Add Questions"}
                 </button>
@@ -592,22 +639,24 @@ export default function AdminDashboardClient() {
 
       {/* Delete Confirmation Modal */}
       {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-            <h2 className="text-lg font-bold text-slate-900">Delete Test?</h2>
-            <p className="mt-2 text-sm text-slate-600">
-              Are you sure you want to delete{" "}
-              <span className="font-semibold text-slate-900">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#161614]/50 p-4">
+          <div className="w-full max-w-md bg-white border border-[#E4DFD6] border-t-[3px] border-t-[#B42318] p-6">
+            <h2 className="font-serif text-2xl font-medium text-[#161614]">
+              Delete Assessment?
+            </h2>
+            <p className="mt-2 text-sm text-[#5E5B55] leading-relaxed">
+              This will permanently delete{" "}
+              <span className="font-semibold text-[#161614]">
                 {deleteTarget.title}
               </span>
-              ? This will permanently delete all its questions, options, and{" "}
-              {deleteTarget.submission_count} student submissions.
+              , all its questions, and {deleteTarget.submission_count} student
+              submissions.
             </p>
             <div className="mt-6 flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setDeleteTarget(null)}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="border border-[#D8D2C7] px-4 py-2 text-sm font-medium text-[#161614] hover:border-[#161614] cursor-pointer"
               >
                 Cancel
               </button>
@@ -615,9 +664,9 @@ export default function AdminDashboardClient() {
                 type="button"
                 disabled={deleting}
                 onClick={handleConfirmDelete}
-                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50 cursor-pointer"
+                className="bg-[#B42318] px-4 py-2 text-sm font-semibold text-white hover:bg-[#912018] disabled:opacity-50 cursor-pointer"
               >
-                {deleting ? "Deleting..." : "Yes, Delete Test"}
+                {deleting ? "Deleting..." : "Delete Permanently"}
               </button>
             </div>
           </div>

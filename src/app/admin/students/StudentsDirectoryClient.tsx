@@ -2,16 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  UserPlus,
-  Trash2,
-  Edit3,
-  Check,
-  X,
-  Users,
-  Upload,
-} from "lucide-react";
+import { ArrowLeft, Trash2, Edit3, Check, X, Upload } from "lucide-react";
 import type { StudentRecord } from "@/lib/types";
 import {
   parseStudentsExcel,
@@ -110,7 +101,9 @@ export default function StudentsDirectoryClient() {
         setBulkPreview([]);
       } else {
         setBulkPreview(rows);
-        setBulkText(rows.map((r) => `${r.student_id}, ${r.full_name}`).join("\n"));
+        setBulkText(
+          rows.map((r) => `${r.student_id}, ${r.full_name}`).join("\n")
+        );
       }
     } catch {
       setBulkMsg("Error: Could not read Excel file.");
@@ -184,42 +177,40 @@ export default function StudentsDirectoryClient() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-10">
+    <div className="min-h-screen flex flex-col bg-[#F6F4EF]">
+      <header className="bg-white border-b border-[#E4DFD6] sticky top-0 z-10">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Link
               href="/admin"
-              className="inline-flex items-center gap-1 text-sm text-slate-600 hover:text-slate-900"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-[#5E5B55] hover:text-[#161614]"
             >
-              <ArrowLeft className="h-4 w-4" />
-              All Tests
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Assessments
             </Link>
-            <span className="text-slate-300">/</span>
-            <h1 className="font-bold text-slate-900 flex items-center gap-2">
-              <Users className="h-4 w-4 text-indigo-600" />
+            <span className="text-[#D8D2C7]">/</span>
+            <h1 className="font-serif text-xl font-medium text-[#161614]">
               Student Directory
             </h1>
           </div>
-          <span className="text-xs font-medium text-slate-500">
+          <span className="font-mono text-xs text-[#5E5B55]">
             {students.length} {students.length === 1 ? "student" : "students"}
           </span>
         </div>
       </header>
 
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
-        {/* Add Student Card */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <h2 className="text-sm font-bold text-slate-900 mb-3 flex items-center gap-1.5">
-            <UserPlus className="h-4 w-4 text-indigo-600" />
-            Add Student
+        {/* Single Add */}
+        <div className="bg-white border border-[#E4DFD6] p-5 sm:p-6">
+          <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#143D30] mb-4">
+            Add Single Candidate
           </h2>
           <form
             onSubmit={handleAdd}
             className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end"
           >
             <div className="sm:col-span-5">
-              <label className="block text-xs font-medium text-slate-600 mb-1">
+              <label className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[#5E5B55] mb-1">
                 Full Name
               </label>
               <input
@@ -227,12 +218,12 @@ export default function StudentsDirectoryClient() {
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder="e.g. Amina Bello"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                placeholder="Amina Bello"
+                className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-3 py-2 text-sm focus:bg-white focus:border-[#143D30] focus:outline-none"
               />
             </div>
             <div className="sm:col-span-4">
-              <label className="block text-xs font-medium text-slate-600 mb-1">
+              <label className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[#5E5B55] mb-1">
                 Student ID
               </label>
               <input
@@ -240,15 +231,15 @@ export default function StudentsDirectoryClient() {
                 required
                 value={studentId}
                 onChange={(e) => setStudentId(e.target.value)}
-                placeholder="e.g. PY2026-01"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono uppercase focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                placeholder="PY2026-01"
+                className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-3 py-2 text-sm font-mono uppercase focus:bg-white focus:border-[#143D30] focus:outline-none"
               />
             </div>
             <div className="sm:col-span-3">
               <button
                 type="submit"
                 disabled={adding}
-                className="w-full rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+                className="w-full bg-[#143D30] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0D2B22] disabled:opacity-50 cursor-pointer"
               >
                 {adding ? "Adding..." : "Add Student"}
               </button>
@@ -256,30 +247,32 @@ export default function StudentsDirectoryClient() {
           </form>
 
           {formError && (
-            <p className="mt-3 text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+            <p className="mt-3 border-l-2 border-[#B42318] bg-[#FEF0EE] px-3 py-2 text-xs text-[#912018]">
               {formError}
             </p>
           )}
         </div>
 
-        {/* Bulk Add Students Card */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
+        {/* Bulk Add */}
+        <div className="bg-white border border-[#E4DFD6] p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
-              <h2 className="text-sm font-bold text-slate-900">
-                Bulk Add Students (Paste or Excel)
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#143D30]">
+                Bulk Import (Paste or Excel)
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Paste one student per line as{" "}
-                <code className="font-mono bg-slate-100 px-1 rounded">
+              <p className="text-xs text-[#5E5B55] mt-1">
+                One student per line as{" "}
+                <code className="font-mono bg-[#F4F2EC] px-1">
                   ID, Full Name
                 </code>{" "}
-                or upload an <code className="font-mono bg-slate-100 px-1 rounded">.xlsx</code>{" "}
-                with <code className="font-mono bg-slate-100 px-1 rounded">student_id</code> &{" "}
-                <code className="font-mono bg-slate-100 px-1 rounded">full_name</code> columns.
+                or upload an{" "}
+                <code className="font-mono bg-[#F4F2EC] px-1">.xlsx</code> with{" "}
+                <code className="font-mono bg-[#F4F2EC] px-1">student_id</code>{" "}
+                &amp;{" "}
+                <code className="font-mono bg-[#F4F2EC] px-1">full_name</code>.
               </p>
             </div>
-            <label className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer">
+            <label className="inline-flex items-center gap-1.5 border border-[#D8D2C7] bg-[#FAF9F6] px-3 py-1.5 text-xs font-semibold text-[#161614] hover:border-[#161614] cursor-pointer">
               <Upload className="h-3.5 w-3.5" />
               Upload .xlsx
               <input
@@ -296,21 +289,23 @@ export default function StudentsDirectoryClient() {
             rows={4}
             value={bulkText}
             onChange={(e) => handleBulkTextChange(e.target.value)}
-            placeholder={"PY2026-01, Amina Bello\nPY2026-02, Chinedu Okafor\nPY2026-03, Zainab Musa"}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+            placeholder={
+              "PY2026-01, Amina Bello\nPY2026-02, Chinedu Okafor\nPY2026-03, Zainab Musa"
+            }
+            className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-3 py-2 text-sm font-mono focus:bg-white focus:border-[#143D30] focus:outline-none"
           />
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs text-slate-500">
+            <span className="text-xs text-[#5E5B55]">
               {bulkPreview.length > 0
-                ? `${bulkPreview.length} valid ${bulkPreview.length === 1 ? "student" : "students"} ready to import`
+                ? `${bulkPreview.length} valid ${bulkPreview.length === 1 ? "student" : "students"} ready`
                 : "Existing IDs will have their names updated automatically."}
             </span>
             <button
               type="button"
               disabled={bulkPreview.length === 0 || bulkSaving}
               onClick={handleBulkSave}
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+              className="bg-[#143D30] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0D2B22] disabled:opacity-50 cursor-pointer"
             >
               {bulkSaving
                 ? "Importing..."
@@ -320,10 +315,10 @@ export default function StudentsDirectoryClient() {
 
           {bulkMsg && (
             <p
-              className={`mt-3 text-xs rounded-lg px-3 py-2 ${
+              className={`mt-3 text-xs border-l-2 px-3 py-2 ${
                 bulkMsg.startsWith("Error:")
-                  ? "bg-red-50 text-red-700 border border-red-200"
-                  : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                  ? "border-[#B42318] bg-[#FEF0EE] text-[#912018]"
+                  : "border-[#1F6E4A] bg-[#EBF5EF] text-[#1F6E4A]"
               }`}
             >
               {bulkMsg}
@@ -332,61 +327,60 @@ export default function StudentsDirectoryClient() {
         </div>
 
         {error && (
-          <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          <div className="border-l-2 border-[#B42318] bg-[#FEF0EE] p-4 text-sm text-[#912018]">
             {error}
           </div>
         )}
 
-        {/* Directory List */}
+        {/* Directory Table */}
         {loading ? (
-          <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+          <div className="bg-white border border-[#E4DFD6] p-10 text-center text-sm text-[#5E5B55]">
             Loading students...
           </div>
         ) : students.length === 0 ? (
-          <div className="rounded-xl border border-slate-200 bg-white p-10 text-center">
-            <Users className="h-9 w-9 text-slate-300 mx-auto mb-2" />
-            <p className="text-sm font-semibold text-slate-700">
-              No students in the directory yet
+          <div className="bg-white border border-[#E4DFD6] p-10 text-center">
+            <p className="font-serif text-xl text-[#161614]">
+              No students registered yet
             </p>
-            <p className="text-xs text-slate-500 mt-1">
-              Add your students above so you can easily assign them to any test
-              and show their names when they log in.
+            <p className="text-xs text-[#5E5B55] mt-1">
+              Add students above so you can assign them to assessments with one
+              click.
             </p>
           </div>
         ) : (
-          <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+          <div className="bg-white border border-[#E4DFD6] overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 border-b border-slate-200 text-xs text-slate-500 uppercase">
+              <thead className="bg-[#FAF9F6] border-b border-[#E4DFD6] text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55]">
                 <tr>
                   <th className="px-4 py-3">Student ID</th>
                   <th className="px-4 py-3">Full Name</th>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#EFECE6]">
                 {students.map((s) => {
                   const isEditing = editingId === s.id;
                   return (
-                    <tr key={s.id} className="hover:bg-slate-50/60">
-                      <td className="px-4 py-3 font-mono font-semibold text-slate-800">
+                    <tr key={s.id} className="hover:bg-[#FAF9F6]/70">
+                      <td className="px-4 py-3 font-mono font-semibold text-[#143D30]">
                         {isEditing ? (
                           <input
                             type="text"
                             value={editStudentId}
                             onChange={(e) => setEditStudentId(e.target.value)}
-                            className="w-36 rounded border border-slate-300 px-2 py-1 text-xs font-mono uppercase"
+                            className="w-36 border border-[#D8D2C7] px-2 py-1 text-xs font-mono uppercase"
                           />
                         ) : (
                           s.student_id
                         )}
                       </td>
-                      <td className="px-4 py-3 text-slate-800">
+                      <td className="px-4 py-3 text-[#161614]">
                         {isEditing ? (
                           <input
                             type="text"
                             value={editName}
                             onChange={(e) => setEditName(e.target.value)}
-                            className="w-full max-w-xs rounded border border-slate-300 px-2 py-1 text-sm"
+                            className="w-full max-w-xs border border-[#D8D2C7] px-2 py-1 text-sm"
                           />
                         ) : (
                           s.full_name
@@ -398,34 +392,34 @@ export default function StudentsDirectoryClient() {
                             <button
                               onClick={() => handleSaveEdit(s.id)}
                               disabled={savingEdit}
-                              className="rounded-lg bg-emerald-600 p-1.5 text-white hover:bg-emerald-700 cursor-pointer"
+                              className="bg-[#143D30] p-1.5 text-white hover:bg-[#0D2B22] cursor-pointer"
                               title="Save"
                             >
-                              <Check className="h-4 w-4" />
+                              <Check className="h-3.5 w-3.5" />
                             </button>
                             <button
                               onClick={() => setEditingId(null)}
-                              className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100 cursor-pointer"
+                              className="border border-[#D8D2C7] p-1.5 text-[#5E5B55] hover:text-[#161614] cursor-pointer"
                               title="Cancel"
                             >
-                              <X className="h-4 w-4" />
+                              <X className="h-3.5 w-3.5" />
                             </button>
                           </div>
                         ) : (
                           <div className="inline-flex items-center gap-1.5">
                             <button
                               onClick={() => startEdit(s)}
-                              className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                              className="border border-[#D8D2C7] p-1.5 text-[#5E5B55] hover:text-[#161614] hover:border-[#161614] cursor-pointer"
                               title="Edit"
                             >
-                              <Edit3 className="h-4 w-4" />
+                              <Edit3 className="h-3.5 w-3.5" />
                             </button>
                             <button
                               onClick={() => handleDelete(s)}
-                              className="rounded-lg border border-red-200 p-1.5 text-red-600 hover:bg-red-50 cursor-pointer"
+                              className="border border-[#F0CBC6] p-1.5 text-[#B42318] hover:bg-[#FEF0EE] cursor-pointer"
                               title="Remove"
                             >
-                              <Trash2 className="h-4 w-4" />
+                              <Trash2 className="h-3.5 w-3.5" />
                             </button>
                           </div>
                         )}

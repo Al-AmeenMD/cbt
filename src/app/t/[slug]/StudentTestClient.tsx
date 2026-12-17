@@ -526,7 +526,7 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
             Submission Confirmed
           </p>
           <h1 className="mt-1 font-serif text-3xl font-medium text-[#161614]">
-            Paper Submitted
+            Test Submitted
           </h1>
           <p className="mt-2.5 text-sm text-[#5E5B55] leading-relaxed">
             <span className="font-semibold text-[#161614]">
@@ -767,7 +767,7 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
                 className="inline-flex items-center justify-center gap-1.5 bg-[#143D30] px-5 py-3 min-h-[44px] text-sm font-semibold text-white hover:bg-[#0D2B22] disabled:opacity-50 cursor-pointer transition-colors"
               >
                 <Send className="h-4 w-4" />
-                Submit Paper
+                Submit Test
               </button>
             )}
           </div>
@@ -838,7 +838,7 @@ export default function StudentTestClient({ quiz }: { quiz: QuizMeta }) {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#161614]/50 p-4">
           <div className="w-full max-w-md bg-white border border-[#E4DFD6] border-t-[3px] border-t-[#143D30] p-6">
             <h2 className="font-serif text-2xl font-medium text-[#161614]">
-              Submit Your Paper?
+              Submit Your Test?
             </h2>
             <p className="mt-2 text-sm text-[#5E5B55] leading-relaxed">
               You have answered{" "}

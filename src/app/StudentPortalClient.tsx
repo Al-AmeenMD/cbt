@@ -222,7 +222,7 @@ export default function StudentPortalClient() {
               </div>
 
               <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#143D30] shrink-0 group-hover:translate-x-0.5 transition-transform">
-                Open Paper
+                Open Test
                 <ArrowRight className="h-4 w-4" />
               </span>
             </div>

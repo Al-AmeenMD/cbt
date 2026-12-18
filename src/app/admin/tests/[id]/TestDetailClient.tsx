@@ -25,6 +25,7 @@ import {
   Printer,
   Calculator,
   BookCopy,
+  Library,
 } from "lucide-react";
 import type {
   Quiz,
@@ -32,6 +33,7 @@ import type {
   ExcelImportRow,
   QuestionType,
   StudentRecord,
+  BankQuestion,
 } from "@/lib/types";
 import { parseQuestionsExcel } from "@/lib/excel";
 import FormattedPrompt from "@/components/FormattedPrompt";
@@ -173,6 +175,19 @@ export default function TestDetailClient({
   const [selectedCopyQIds, setSelectedCopyQIds] = useState<string[]>([]);
   const [loadingCopySource, setLoadingCopySource] = useState(false);
   const [copyingQuestions, setCopyingQuestions] = useState(false);
+
+  // Pull from Question Bank modal
+  const [showBankModal, setShowBankModal] = useState(false);
+  const [bankMode, setBankMode] = useState<"auto" | "manual">("auto");
+  const [bankQuestions, setBankQuestions] = useState<BankQuestion[]>([]);
+  const [bankTopics, setBankTopics] = useState<string[]>([]);
+  const [bankTopicFilter, setBankTopicFilter] = useState("ALL");
+  const [bankDiffFilter, setBankDiffFilter] = useState("all");
+  const [bankTypeFilter, setBankTypeFilter] = useState("all");
+  const [bankPullCount, setBankPullCount] = useState(5);
+  const [selectedBankIds, setSelectedBankIds] = useState<string[]>([]);
+  const [pullingFromBank, setPullingFromBank] = useState(false);
+  const [bankModalError, setBankModalError] = useState("");
 
   // Results state
   const [results, setResults] = useState<ResultAttempt[]>([]);
@@ -318,6 +333,50 @@ export default function TestDetailClient({
         ? prev.filter((id) => id !== attemptId)
         : [...prev, attemptId]
     );
+  }
+
+  async function openPullFromBankModal() {
+    setShowBankModal(true);
+    setBankMode("auto");
+    setBankTopicFilter("ALL");
+    setBankDiffFilter("all");
+    setBankTypeFilter("all");
+    setBankPullCount(5);
+    setSelectedBankIds([]);
+    setBankModalError("");
+    const res = await fetch("/api/admin/bank", { cache: "no-store" });
+    if (res.ok) {
+      const data = await res.json();
+      setBankQuestions(data.questions ?? []);
+      setBankTopics(data.topics ?? []);
+    }
+  }
+
+  async function handleConfirmPullFromBank() {
+    setBankModalError("");
+    setPullingFromBank(true);
+    const payload =
+      bankMode === "manual"
+        ? { bankQuestionIds: selectedBankIds }
+        : {
+            topic: bankTopicFilter,
+            difficulty: bankDiffFilter,
+            type: bankTypeFilter,
+            count: Number(bankPullCount),
+          };
+    const res = await fetch(`/api/admin/quizzes/${quizId}/pull-from-bank`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    setPullingFromBank(false);
+    if (!res.ok) {
+      setBankModalError(data.error || "Failed to pull from Question Bank.");
+      return;
+    }
+    setShowBankModal(false);
+    await loadTest();
   }
 
   async function openCopyFromTestModal() {
@@ -794,6 +853,13 @@ export default function TestDetailClient({
               >
                 <Code2 className="h-4 w-4" />
                 Add Python Code Question
+              </button>
+              <button
+                onClick={openPullFromBankModal}
+                className="inline-flex items-center gap-1.5 border border-[#143D30] bg-[#EBF5EF] px-4 py-2 text-sm font-semibold text-[#143D30] hover:bg-[#D9EFE2] cursor-pointer"
+              >
+                <Library className="h-4 w-4" />
+                Pull from Question Bank
               </button>
               <button
                 onClick={openCopyFromTestModal}
@@ -1917,6 +1983,259 @@ export default function TestDetailClient({
           </form>
         )}
       </main>
+
+      {/* Pull from Question Bank Modal */}
+      {showBankModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#161614]/50 p-4 overflow-y-auto">
+          <div className="w-full max-w-2xl bg-white border border-[#E4DFD6] border-t-[3px] border-t-[#143D30] p-6 my-8 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-serif text-2xl font-medium text-[#161614]">
+                Pull from Question Bank
+              </h2>
+              <Link
+                href="/admin/bank"
+                className="text-xs font-semibold text-[#143D30] hover:underline"
+              >
+                Open Bank →
+              </Link>
+            </div>
+
+            {bankQuestions.length === 0 ? (
+              <div className="border border-dashed border-[#D8D2C7] bg-[#FAF9F6] p-6 text-center text-sm text-[#5E5B55]">
+                Your Question Bank is empty.{" "}
+                <Link
+                  href="/admin/bank"
+                  className="font-semibold text-[#143D30] underline"
+                >
+                  Add questions to the Question Bank
+                </Link>{" "}
+                first.
+              </div>
+            ) : (
+              <>
+                <div className="flex gap-2 border-b border-[#EFECE6] pb-3">
+                  <button
+                    type="button"
+                    onClick={() => setBankMode("auto")}
+                    className={`px-3 py-1.5 text-xs font-semibold border cursor-pointer ${
+                      bankMode === "auto"
+                        ? "bg-[#143D30] text-white border-[#143D30]"
+                        : "bg-white text-[#5E5B55] border-[#D8D2C7]"
+                    }`}
+                  >
+                    Auto-Pull by Topic &amp; Difficulty
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBankMode("manual")}
+                    className={`px-3 py-1.5 text-xs font-semibold border cursor-pointer ${
+                      bankMode === "manual"
+                        ? "bg-[#143D30] text-white border-[#143D30]"
+                        : "bg-white text-[#5E5B55] border-[#D8D2C7]"
+                    }`}
+                  >
+                    Pick Manually ({bankQuestions.length})
+                  </button>
+                </div>
+
+                {/* Shared Filter Controls */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55] mb-1">
+                      Topic
+                    </label>
+                    <select
+                      value={bankTopicFilter}
+                      onChange={(e) => setBankTopicFilter(e.target.value)}
+                      className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-2.5 py-2 text-xs"
+                    >
+                      <option value="ALL">All Topics</option>
+                      {bankTopics.map((t) => (
+                        <option key={t} value={t}>
+                          {t}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55] mb-1">
+                      Difficulty
+                    </label>
+                    <select
+                      value={bankDiffFilter}
+                      onChange={(e) => setBankDiffFilter(e.target.value)}
+                      className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-2.5 py-2 text-xs"
+                    >
+                      <option value="all">All Difficulties</option>
+                      <option value="easy">Easy</option>
+                      <option value="medium">Medium</option>
+                      <option value="hard">Hard</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55] mb-1">
+                      Type
+                    </label>
+                    <select
+                      value={bankTypeFilter}
+                      onChange={(e) => setBankTypeFilter(e.target.value)}
+                      className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-2.5 py-2 text-xs"
+                    >
+                      <option value="all">MCQ &amp; Code</option>
+                      <option value="mcq">MCQ only</option>
+                      <option value="code">Code only</option>
+                    </select>
+                  </div>
+                </div>
+
+                {(() => {
+                  const matching = bankQuestions.filter((bq) => {
+                    if (
+                      bankTopicFilter !== "ALL" &&
+                      bq.topic !== bankTopicFilter
+                    )
+                      return false;
+                    if (
+                      bankDiffFilter !== "all" &&
+                      bq.difficulty !== bankDiffFilter
+                    )
+                      return false;
+                    if (bankTypeFilter !== "all" && bq.type !== bankTypeFilter)
+                      return false;
+                    return true;
+                  });
+
+                  if (bankMode === "auto") {
+                    return (
+                      <div className="bg-[#FAF9F6] border border-[#E4DFD6] p-4 space-y-3">
+                        <div className="flex items-center justify-between text-xs text-[#5E5B55]">
+                          <span>Matching questions in bank:</span>
+                          <span className="font-mono font-bold text-[#143D30]">
+                            {matching.length} available
+                          </span>
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55] mb-1">
+                            How many random questions to pull?
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={Math.max(1, matching.length)}
+                            value={bankPullCount}
+                            onChange={(e) =>
+                              setBankPullCount(Number(e.target.value))
+                            }
+                            className="w-32 border border-[#D8D2C7] bg-white px-3 py-2 text-sm font-mono"
+                          />
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div>
+                      <div className="flex items-center justify-between mb-2 text-xs">
+                        <span className="font-semibold text-[#161614]">
+                          {selectedBankIds.length} selected ({matching.length}{" "}
+                          shown)
+                        </span>
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSelectedBankIds(matching.map((q) => q.id))
+                            }
+                            className="text-[#143D30] font-semibold hover:underline cursor-pointer"
+                          >
+                            Select shown
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedBankIds([])}
+                            className="text-[#5E5B55] hover:underline cursor-pointer"
+                          >
+                            Clear
+                          </button>
+                        </div>
+                      </div>
+                      <div className="max-h-64 overflow-y-auto border border-[#D8D2C7] divide-y divide-[#EFECE6]">
+                        {matching.map((bq) => {
+                          const checked = selectedBankIds.includes(bq.id);
+                          return (
+                            <label
+                              key={bq.id}
+                              className="flex items-start gap-3 px-3.5 py-2.5 text-xs hover:bg-[#FAF9F6] cursor-pointer"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setSelectedBankIds((prev) => [
+                                      ...prev,
+                                      bq.id,
+                                    ]);
+                                  } else {
+                                    setSelectedBankIds((prev) =>
+                                      prev.filter((id) => id !== bq.id)
+                                    );
+                                  }
+                                }}
+                                className="mt-0.5 h-4 w-4 accent-[#143D30]"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <span className="font-semibold text-[#143D30] mr-1.5">
+                                  [{bq.topic} · {bq.difficulty}]
+                                </span>
+                                <span className="text-[#161614] line-clamp-2">
+                                  {bq.prompt}
+                                </span>
+                              </div>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
+              </>
+            )}
+
+            {bankModalError && (
+              <p className="border-l-2 border-[#B42318] bg-[#FEF0EE] px-3 py-2 text-xs text-[#912018]">
+                {bankModalError}
+              </p>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowBankModal(false)}
+                className="border border-[#D8D2C7] px-4 py-2 text-sm font-medium text-[#161614] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={
+                  pullingFromBank ||
+                  bankQuestions.length === 0 ||
+                  (bankMode === "manual" && selectedBankIds.length === 0)
+                }
+                onClick={handleConfirmPullFromBank}
+                className="bg-[#143D30] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0D2B22] disabled:opacity-50 cursor-pointer"
+              >
+                {pullingFromBank
+                  ? "Pulling..."
+                  : bankMode === "auto"
+                    ? `Pull ${bankPullCount} Random Questions`
+                    : `Import ${selectedBankIds.length || ""} Selected`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Import Questions from Another Test Modal */}
       {showCopyModal && (

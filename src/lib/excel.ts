@@ -1,5 +1,5 @@
 import * as XLSX from "xlsx";
-import type { ExcelImportRow, QuestionType } from "./types";
+import type { ExcelImportRow, QuestionDifficulty, QuestionType } from "./types";
 
 export const SAMPLE_PYTHON_QUESTIONS = [
   {
@@ -119,6 +119,11 @@ export function parseQuestionsExcel(arrayBuffer: ArrayBuffer): ExcelImportRow[] 
     const points =
       Number.isInteger(parsedPoints) && parsedPoints > 0 ? parsedPoints : 1;
 
+    const topic = normalized["topic"] || "General";
+    const rawDiff = (normalized["difficulty"] ?? "").toLowerCase();
+    const difficulty: QuestionDifficulty =
+      rawDiff === "easy" || rawDiff === "hard" ? rawDiff : "medium";
+
     const question = normalized["question"] ?? "";
     const option_a = normalized["option_a"] ?? "";
     const option_b = normalized["option_b"] ?? "";
@@ -129,6 +134,9 @@ export function parseQuestionsExcel(arrayBuffer: ArrayBuffer): ExcelImportRow[] 
     const errors: string[] = [];
     if (rawType && rawType !== "mcq" && rawType !== "code") {
       errors.push("type must be mcq or code");
+    }
+    if (rawDiff && !["easy", "medium", "hard"].includes(rawDiff)) {
+      errors.push("difficulty must be easy, medium, or hard");
     }
     if (rawPoints !== "" && (!Number.isInteger(parsedPoints) || parsedPoints <= 0)) {
       errors.push("points must be a positive whole number");
@@ -149,6 +157,8 @@ export function parseQuestionsExcel(arrayBuffer: ArrayBuffer): ExcelImportRow[] 
       rowNumber: idx + 2,
       type,
       points,
+      topic,
+      difficulty,
       question,
       option_a,
       option_b,
@@ -158,6 +168,76 @@ export function parseQuestionsExcel(arrayBuffer: ArrayBuffer): ExcelImportRow[] 
       errors,
     };
   });
+}
+
+export function buildBankTemplateBuffer(): Buffer {
+  const sampleBankRows = [
+    {
+      topic: "Data Types",
+      difficulty: "easy",
+      type: "mcq",
+      points: 1,
+      question: "What is the output of `type([1, 2, 3])` in Python?",
+      option_a: "<class 'tuple'>",
+      option_b: "<class 'list'>",
+      option_c: "<class 'dict'>",
+      option_d: "<class 'set'>",
+      correct: "B",
+    },
+    {
+      topic: "Functions",
+      difficulty: "easy",
+      type: "mcq",
+      points: 1,
+      question: "Which keyword defines a function in Python?",
+      option_a: "func",
+      option_b: "function",
+      option_c: "def",
+      option_d: "lambda",
+      correct: "C",
+    },
+    {
+      topic: "Loops",
+      difficulty: "medium",
+      type: "code",
+      points: 2,
+      question: "Write one line of Python to print the sum of numbers from 1 to 10.",
+      option_a: "",
+      option_b: "",
+      option_c: "",
+      option_d: "",
+      correct: "",
+    },
+  ];
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.json_to_sheet(sampleBankRows, {
+    header: [
+      "topic",
+      "difficulty",
+      "type",
+      "points",
+      "question",
+      "option_a",
+      "option_b",
+      "option_c",
+      "option_d",
+      "correct",
+    ],
+  });
+  ws["!cols"] = [
+    { wch: 18 },
+    { wch: 12 },
+    { wch: 10 },
+    { wch: 8 },
+    { wch: 56 },
+    { wch: 22 },
+    { wch: 22 },
+    { wch: 22 },
+    { wch: 22 },
+    { wch: 10 },
+  ];
+  XLSX.utils.book_append_sheet(wb, ws, "QuestionBank");
+  return Buffer.from(XLSX.write(wb, { type: "buffer", bookType: "xlsx" }));
 }
 
 export interface ParsedStudentImportRow {

@@ -111,10 +111,33 @@ export interface Answer {
   updated_at: string;
 }
 
+export type QuestionDifficulty = "easy" | "medium" | "hard";
+
+export interface BankOption {
+  id: string;
+  bank_question_id: string;
+  text: string;
+  is_correct: boolean;
+  sort_order: number;
+}
+
+export interface BankQuestion {
+  id: string;
+  type: QuestionType;
+  topic: string;
+  difficulty: QuestionDifficulty;
+  prompt: string;
+  points: number;
+  created_at: string;
+  options: BankOption[];
+}
+
 export interface ExcelImportRow {
   rowNumber: number;
   type: QuestionType;
   points: number;
+  topic?: string;
+  difficulty?: QuestionDifficulty;
   question: string;
   option_a: string;
   option_b: string;

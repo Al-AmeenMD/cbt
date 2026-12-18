@@ -15,6 +15,7 @@ import {
   ExternalLink,
   KeyRound,
   Users,
+  Library,
 } from "lucide-react";
 import type { QuizSummary, StudentRecord } from "@/lib/types";
 
@@ -231,6 +232,13 @@ export default function AdminDashboardClient() {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            <Link
+              href="/admin/bank"
+              className="inline-flex items-center gap-1.5 border border-[#D8D2C7] bg-white px-3 py-1.5 text-xs font-semibold text-[#161614] hover:border-[#161614] transition-colors"
+            >
+              <Library className="h-3.5 w-3.5 text-[#143D30]" />
+              Question Bank
+            </Link>
             <Link
               href="/admin/students"
               className="inline-flex items-center gap-1.5 border border-[#D8D2C7] bg-white px-3 py-1.5 text-xs font-semibold text-[#161614] hover:border-[#161614] transition-colors"

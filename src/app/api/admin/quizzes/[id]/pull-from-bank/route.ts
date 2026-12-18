@@ -63,6 +63,11 @@ export async function POST(request: Request, context: RouteContext) {
       .from("bank_questions")
       .select("id, type, prompt, points, bank_options(text, is_correct, sort_order)");
 
+    const course = typeof body?.course === "string" ? body.course.trim() : "";
+    if (course && course !== "ALL") {
+      query = query.eq("course", course);
+    }
+
     const topic = typeof body?.topic === "string" ? body.topic.trim() : "";
     if (topic && topic !== "ALL") {
       query = query.eq("topic", topic);

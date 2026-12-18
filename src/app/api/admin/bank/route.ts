@@ -19,6 +19,7 @@ export async function GET() {
   const questions = (data ?? []).map((q) => ({
     id: q.id,
     type: q.type,
+    course: q.course || "General",
     topic: q.topic,
     difficulty: q.difficulty,
     prompt: q.prompt,
@@ -30,11 +31,14 @@ export async function GET() {
     ),
   }));
 
+  const courses = Array.from(
+    new Set(questions.map((q) => q.course).filter(Boolean))
+  ).sort();
   const topics = Array.from(
     new Set(questions.map((q) => q.topic).filter(Boolean))
   ).sort();
 
-  return NextResponse.json({ questions, topics });
+  return NextResponse.json({ questions, courses, topics });
 }
 
 export async function POST(request: Request) {
@@ -43,6 +47,10 @@ export async function POST(request: Request) {
 
   const body = await request.json();
   const type = body?.type === "code" ? "code" : "mcq";
+  const course =
+    typeof body?.course === "string" && body.course.trim()
+      ? body.course.trim()
+      : "General";
   const topic =
     typeof body?.topic === "string" && body.topic.trim()
       ? body.topic.trim()
@@ -100,7 +108,7 @@ export async function POST(request: Request) {
   const supabase = getSupabaseAdmin();
   const { data: created, error: qErr } = await supabase
     .from("bank_questions")
-    .insert({ type, topic, difficulty, prompt, points })
+    .insert({ type, course, topic, difficulty, prompt, points })
     .select("*")
     .single();
 

@@ -3,6 +3,7 @@ import { requireAdmin } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
 interface BankImportRow {
+  course?: string;
   topic?: string;
   difficulty?: string;
   type?: string;
@@ -21,6 +22,10 @@ export async function POST(request: Request) {
 
   const body = await request.json();
   const rows: BankImportRow[] = Array.isArray(body?.rows) ? body.rows : [];
+  const defaultCourse =
+    typeof body?.defaultCourse === "string" && body.defaultCourse.trim()
+      ? body.defaultCourse.trim()
+      : "General";
   if (rows.length === 0) {
     return NextResponse.json(
       { error: "No questions provided for import." },
@@ -29,6 +34,7 @@ export async function POST(request: Request) {
   }
 
   const validated: {
+    course: string;
     topic: string;
     difficulty: "easy" | "medium" | "hard";
     type: "mcq" | "code";
@@ -45,6 +51,7 @@ export async function POST(request: Request) {
     const r = rows[i];
     const type =
       String(r?.type ?? "mcq").trim().toLowerCase() === "code" ? "code" : "mcq";
+    const course = String(r?.course ?? "").trim() || defaultCourse;
     const topic = String(r?.topic ?? "").trim() || "General";
     const rawDiff = String(r?.difficulty ?? "medium").trim().toLowerCase();
     const difficulty =
@@ -79,6 +86,7 @@ export async function POST(request: Request) {
     }
 
     validated.push({
+      course,
       topic,
       difficulty,
       type,
@@ -99,6 +107,7 @@ export async function POST(request: Request) {
     const { data: q, error: qErr } = await supabase
       .from("bank_questions")
       .insert({
+        course: row.course,
         topic: row.topic,
         difficulty: row.difficulty,
         type: row.type,

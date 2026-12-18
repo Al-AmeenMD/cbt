@@ -124,6 +124,7 @@ export interface BankOption {
 export interface BankQuestion {
   id: string;
   type: QuestionType;
+  course: string;
   topic: string;
   difficulty: QuestionDifficulty;
   prompt: string;
@@ -136,6 +137,7 @@ export interface ExcelImportRow {
   rowNumber: number;
   type: QuestionType;
   points: number;
+  course?: string;
   topic?: string;
   difficulty?: QuestionDifficulty;
   question: string;

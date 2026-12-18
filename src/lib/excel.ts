@@ -119,6 +119,7 @@ export function parseQuestionsExcel(arrayBuffer: ArrayBuffer): ExcelImportRow[] 
     const points =
       Number.isInteger(parsedPoints) && parsedPoints > 0 ? parsedPoints : 1;
 
+    const course = normalized["course"] || "";
     const topic = normalized["topic"] || "General";
     const rawDiff = (normalized["difficulty"] ?? "").toLowerCase();
     const difficulty: QuestionDifficulty =
@@ -157,6 +158,7 @@ export function parseQuestionsExcel(arrayBuffer: ArrayBuffer): ExcelImportRow[] 
       rowNumber: idx + 2,
       type,
       points,
+      course,
       topic,
       difficulty,
       question,
@@ -173,6 +175,7 @@ export function parseQuestionsExcel(arrayBuffer: ArrayBuffer): ExcelImportRow[] 
 export function buildBankTemplateBuffer(): Buffer {
   const sampleBankRows = [
     {
+      course: "Python Programming",
       topic: "Data Types",
       difficulty: "easy",
       type: "mcq",
@@ -185,6 +188,7 @@ export function buildBankTemplateBuffer(): Buffer {
       correct: "B",
     },
     {
+      course: "Python Programming",
       topic: "Functions",
       difficulty: "easy",
       type: "mcq",
@@ -197,11 +201,13 @@ export function buildBankTemplateBuffer(): Buffer {
       correct: "C",
     },
     {
+      course: "Python Programming",
       topic: "Loops",
       difficulty: "medium",
       type: "code",
       points: 2,
-      question: "Write one line of Python to print the sum of numbers from 1 to 10.",
+      question:
+        "Write one line of Python to print the sum of numbers from 1 to 10.",
       option_a: "",
       option_b: "",
       option_c: "",
@@ -212,6 +218,7 @@ export function buildBankTemplateBuffer(): Buffer {
   const wb = XLSX.utils.book_new();
   const ws = XLSX.utils.json_to_sheet(sampleBankRows, {
     header: [
+      "course",
       "topic",
       "difficulty",
       "type",
@@ -225,6 +232,7 @@ export function buildBankTemplateBuffer(): Buffer {
     ],
   });
   ws["!cols"] = [
+    { wch: 22 },
     { wch: 18 },
     { wch: 12 },
     { wch: 10 },

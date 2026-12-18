@@ -180,7 +180,8 @@ export default function TestDetailClient({
   const [showBankModal, setShowBankModal] = useState(false);
   const [bankMode, setBankMode] = useState<"auto" | "manual">("auto");
   const [bankQuestions, setBankQuestions] = useState<BankQuestion[]>([]);
-  const [bankTopics, setBankTopics] = useState<string[]>([]);
+  const [bankCourses, setBankCourses] = useState<string[]>([]);
+  const [bankCourseFilter, setBankCourseFilter] = useState("ALL");
   const [bankTopicFilter, setBankTopicFilter] = useState("ALL");
   const [bankDiffFilter, setBankDiffFilter] = useState("all");
   const [bankTypeFilter, setBankTypeFilter] = useState("all");
@@ -338,6 +339,7 @@ export default function TestDetailClient({
   async function openPullFromBankModal() {
     setShowBankModal(true);
     setBankMode("auto");
+    setBankCourseFilter("ALL");
     setBankTopicFilter("ALL");
     setBankDiffFilter("all");
     setBankTypeFilter("all");
@@ -348,7 +350,7 @@ export default function TestDetailClient({
     if (res.ok) {
       const data = await res.json();
       setBankQuestions(data.questions ?? []);
-      setBankTopics(data.topics ?? []);
+      setBankCourses(data.courses ?? []);
     }
   }
 
@@ -359,6 +361,7 @@ export default function TestDetailClient({
       bankMode === "manual"
         ? { bankQuestionIds: selectedBankIds }
         : {
+            course: bankCourseFilter,
             topic: bankTopicFilter,
             difficulty: bankDiffFilter,
             type: bankTypeFilter,
@@ -2039,7 +2042,27 @@ export default function TestDetailClient({
                 </div>
 
                 {/* Shared Filter Controls */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55] mb-1">
+                      Course
+                    </label>
+                    <select
+                      value={bankCourseFilter}
+                      onChange={(e) => {
+                        setBankCourseFilter(e.target.value);
+                        setBankTopicFilter("ALL");
+                      }}
+                      className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-2.5 py-2 text-xs"
+                    >
+                      <option value="ALL">All Courses</option>
+                      {bankCourses.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                   <div>
                     <label className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#5E5B55] mb-1">
                       Topic
@@ -2050,11 +2073,23 @@ export default function TestDetailClient({
                       className="w-full border border-[#D8D2C7] bg-[#FAF9F6] px-2.5 py-2 text-xs"
                     >
                       <option value="ALL">All Topics</option>
-                      {bankTopics.map((t) => (
-                        <option key={t} value={t}>
-                          {t}
-                        </option>
-                      ))}
+                      {Array.from(
+                        new Set(
+                          bankQuestions
+                            .filter(
+                              (q) =>
+                                bankCourseFilter === "ALL" ||
+                                q.course === bankCourseFilter
+                            )
+                            .map((q) => q.topic)
+                        )
+                      )
+                        .sort()
+                        .map((t) => (
+                          <option key={t} value={t}>
+                            {t}
+                          </option>
+                        ))}
                     </select>
                   </div>
                   <div>
@@ -2090,6 +2125,11 @@ export default function TestDetailClient({
 
                 {(() => {
                   const matching = bankQuestions.filter((bq) => {
+                    if (
+                      bankCourseFilter !== "ALL" &&
+                      bq.course !== bankCourseFilter
+                    )
+                      return false;
                     if (
                       bankTopicFilter !== "ALL" &&
                       bq.topic !== bankTopicFilter
@@ -2186,7 +2226,7 @@ export default function TestDetailClient({
                               />
                               <div className="min-w-0 flex-1">
                                 <span className="font-semibold text-[#143D30] mr-1.5">
-                                  [{bq.topic} · {bq.difficulty}]
+                                  [{bq.course} / {bq.topic} · {bq.difficulty}]
                                 </span>
                                 <span className="text-[#161614] line-clamp-2">
                                   {bq.prompt}

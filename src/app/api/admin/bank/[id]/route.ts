@@ -12,6 +12,10 @@ export async function PATCH(request: Request, context: RouteContext) {
   const body = await request.json();
 
   const type = body?.type === "code" ? "code" : "mcq";
+  const course =
+    typeof body?.course === "string" && body.course.trim()
+      ? body.course.trim()
+      : "General";
   const topic =
     typeof body?.topic === "string" && body.topic.trim()
       ? body.topic.trim()
@@ -69,7 +73,7 @@ export async function PATCH(request: Request, context: RouteContext) {
   const supabase = getSupabaseAdmin();
   const { data: updated, error: qErr } = await supabase
     .from("bank_questions")
-    .update({ type, topic, difficulty, prompt, points })
+    .update({ type, course, topic, difficulty, prompt, points })
     .eq("id", id)
     .select("*")
     .single();
